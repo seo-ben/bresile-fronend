@@ -828,20 +828,23 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: 'fr',
+  lang: 'en',
   setLang: () => {},
-  t: translations.fr,
+  t: translations.en,
 });
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<Language>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('brasile_lang') as Language | null;
-      if (saved === 'fr' || saved === 'en' || saved === 'pt') {
-        return saved;
+      const hasSessionChoice = Boolean(sessionStorage.getItem('brasile_lang_chosen_session'));
+      if (hasSessionChoice) {
+        const saved = localStorage.getItem('brasile_lang') as Language | null;
+        if (saved === 'fr' || saved === 'en' || saved === 'pt') {
+          return saved;
+        }
       }
     }
-    return 'fr';
+    return 'en';
   });
 
   const setLang = (newLang: Language) => {

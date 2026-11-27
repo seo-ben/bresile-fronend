@@ -1,0 +1,287 @@
+/* ==========================================================================
+   Pré-page de sélection de langue — Glassmorphism Transparent & Zoom 3D
+   ========================================================================== */
+
+.lang-prepage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(6, 56, 165, 0.24) 0%,
+    rgba(4, 30, 102, 0.44) 100%
+  );
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: langOverlayIn 0.35s ease-out forwards;
+  transition: opacity 0.28s ease;
+}
+
+.lang-prepage-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes langOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.lang-prepage-card {
+  position: relative;
+  width: min(620px, 94vw);
+  padding: 4.1rem 2.25rem 2.1rem;
+  border-radius: 28px;
+  text-align: center;
+  color: #ffffff;
+  background: linear-gradient(
+    155deg,
+    rgba(46, 128, 255, 0.34) 0%,
+    rgba(16, 76, 206, 0.26) 55%,
+    rgba(10, 52, 162, 0.32) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1.5px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    0 24px 64px rgba(3, 24, 84, 0.42),
+    0 0 38px rgba(88, 178, 255, 0.22),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.55);
+  animation: langCardIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+
+.lang-prepage-card.is-closing {
+  transform: scale(0.95) translateY(8px);
+  opacity: 0;
+}
+
+@keyframes langCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Globe 3D chevauchant le haut de la carte */
+.lang-prepage-globe-wrap {
+  position: absolute;
+  top: -54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 126px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 22px rgba(4, 34, 118, 0.45));
+}
+
+.lang-globe-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.lang-prepage-title {
+  margin: 0;
+  font-size: clamp(1.55rem, 3.2vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(5, 32, 104, 0.38);
+}
+
+.lang-prepage-subtitle {
+  margin: 0.45rem 0 2.3rem;
+  font-size: clamp(0.88rem, 1.8vw, 1rem);
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 8px rgba(5, 32, 104, 0.3);
+}
+
+/* Grille des 3 langues */
+.lang-prepage-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.4rem, 5vw, 3.2rem);
+  padding: 0.6rem 0 1.4rem;
+}
+
+/* État en retrait pour les deux langues non mises en avant */
+.lang-choice-btn.is-receded {
+  opacity: 0.88;
+  transform: scale(0.95);
+}
+
+.lang-choice-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.72rem;
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  color: #ffffff;
+  font-family: inherit;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease;
+  outline: none;
+}
+
+.lang-choice-btn.is-featured,
+.lang-choice-btn:hover,
+.lang-choice-btn:focus-visible {
+  transform: translateY(-10px) scale(1.24);
+  z-index: 5;
+  opacity: 1 !important;
+}
+
+.lang-flag-ring {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  padding: 4px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.92),
+    rgba(147, 210, 255, 0.45)
+  );
+  box-shadow:
+    0 10px 24px rgba(5, 26, 88, 0.36),
+    inset 0 1px 2px rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: box-shadow 0.32s ease, background 0.32s ease;
+}
+
+.lang-choice-btn.is-featured .lang-flag-ring,
+.lang-choice-btn:hover .lang-flag-ring,
+.lang-choice-btn:focus-visible .lang-flag-ring {
+  background: linear-gradient(145deg, #ffffff, #7dd3fc);
+  box-shadow:
+    0 14px 32px rgba(4, 24, 90, 0.48),
+    0 0 26px rgba(125, 211, 252, 0.88),
+    0 0 0 3px rgba(255, 255, 255, 0.45);
+}
+
+.lang-flag-svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+}
+
+.lang-choice-name {
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(4, 24, 84, 0.45);
+  transition: font-size 0.25s ease, text-shadow 0.25s ease;
+}
+
+.lang-choice-btn.is-featured .lang-choice-name,
+.lang-choice-btn:hover .lang-choice-name,
+.lang-choice-btn:focus-visible .lang-choice-name {
+  text-shadow: 0 0 14px rgba(186, 230, 253, 0.9), 0 2px 10px rgba(4, 24, 84, 0.55);
+}
+
+/* Halo elliptique bleu lumineux sous la langue mise en avant */
+.lang-choice-glow {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%) scaleX(0.6);
+  width: 78px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(125, 211, 252, 0.85) 0%,
+    rgba(56, 189, 248, 0.25) 55%,
+    transparent 80%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.lang-choice-btn.is-featured .lang-choice-glow,
+.lang-choice-btn:hover .lang-choice-glow,
+.lang-choice-btn:focus-visible .lang-choice-glow {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1.15);
+}
+
+/* Séparateur avion en bas */
+.lang-prepage-footer-divider {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.lang-divider-line {
+  width: min(140px, 26vw);
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 100%
+  );
+}
+
+.lang-plane-icon {
+  width: 22px;
+  height: 22px;
+  transform: rotate(90deg);
+  filter: drop-shadow(0 0 8px rgba(186, 230, 253, 0.85));
+}
+
+@media (max-width: 520px) {
+  .lang-prepage-card {
+    padding: 3.6rem 1.25rem 1.75rem;
+    border-radius: 22px;
+  }
+
+  .lang-prepage-globe-wrap {
+    top: -46px;
+    width: 106px;
+    height: 84px;
+  }
+
+  .lang-prepage-options {
+    gap: 1.15rem;
+  }
+
+  .lang-flag-ring {
+    width: 64px;
+    height: 64px;
+  }
+
+  .lang-choice-name {
+    font-size: 0.88rem;
+  }
+}

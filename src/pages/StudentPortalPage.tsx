@@ -930,7 +930,7 @@ export const StudentPortalPage: React.FC = () => {
     localStorage.removeItem('student_token');
     localStorage.removeItem('student_user');
     sessionStorage.removeItem('student_portal_active_tab');
-    navigate('/connexion');
+    navigate('/', { replace: true });
   };
 
   const handleStripePayment = async (

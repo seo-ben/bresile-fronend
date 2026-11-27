@@ -81,21 +81,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
               <Link to="/connexion" className="header-link">{t.nav.login}</Link>
             )}
 
-            {/* Sélecteur de langue FR / EN / PT */}
-            <div className="lang-switcher-pill" role="group" aria-label="Langue">
-              {languages.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  className={`lang-btn-item ${lang === code ? 'is-active' : ''}`}
-                  onClick={() => setLang(code)}
-                  title={LANGUAGE_LABELS[code].label}
-                >
-                  {LANGUAGE_LABELS[code].short}
-                </button>
-              ))}
-            </div>
-
             {isLoggedIn ? (
               <Link
                 to="/portail"
@@ -118,20 +103,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
 
           {/* Actions Navbar Mobile */}
           <div className="header-mobile-actions">
-            {/* Sélecteur compact mobile */}
-            <select
-              className="mobile-lang-select"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as Language)}
-              aria-label="Langue"
-            >
-              {languages.map((code) => (
-                <option key={code} value={code}>
-                  {LANGUAGE_LABELS[code].short}
-                </option>
-              ))}
-            </select>
-
             {isLoggedIn ? (
               <Link
                 to="/portail"

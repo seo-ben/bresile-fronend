@@ -14,6 +14,7 @@ import { TrustGuarantee } from './components/TrustGuarantee';
 import { StudentTestimonials } from './components/StudentTestimonials';
 import { FaqAndCta } from './components/FaqAndCta';
 import { Footer } from './components/Footer';
+import { LanguagePrePage } from './components/LanguagePrePage';
 import { RegistrationPage } from './pages/RegistrationPage';
 import { LoginPage } from './pages/LoginPage';
 import { StudentPortalPage } from './pages/StudentPortalPage';
@@ -92,6 +93,7 @@ export function App() {
     <LanguageProvider>
       <SiteSettingsProvider>
         <ToastProvider>
+          <LanguagePrePage />
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/inscription" element={<RegistrationPage />} />
