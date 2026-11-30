@@ -144,10 +144,10 @@ export const EnrollmentArchitectureDiagram: React.FC<EnrollmentArchitectureDiagr
 
   const heading =
     lang === 'en'
-      ? 'Architecture of Your Procedure'
+      ? 'How it works'
       : lang === 'pt'
-      ? 'Esquema de Arquitetura do Seu Procedimento'
-      : 'Schéma d’architecture de votre procédure';
+      ? 'Como funciona'
+      : 'Comment ça marche';
 
   const subheading =
     lang === 'en'

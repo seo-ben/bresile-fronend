@@ -12,6 +12,7 @@ import {
 import { API_ENDPOINTS } from '../config/api';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useToast } from '../components/ToastContext';
+import { WORLD_COUNTRIES } from '../data/worldCountries';
 
 interface PartnerOption {
   sigle: string;
@@ -70,41 +71,6 @@ const defaultCityOptions: CityOption[] = [
   { id: 8, name: 'Curitiba', state_code: 'PR' },
 ];
 
-const countryDialCodes: Record<string, string> = {
-  'Sénégal': '+221',
-  "Côte d'Ivoire": '+225',
-  'Cameroun': '+237',
-  'Guinée': '+224',
-  'Mali': '+223',
-  'Bénin': '+229',
-  'Togo': '+228',
-  'Congo': '+242',
-  'RD Congo': '+243',
-  'Burkina Faso': '+226',
-  'Gabon': '+241',
-  'Brésil': '+55',
-  'France': '+33',
-  'Autre pays': '+1',
-};
-
-const dialCodeList = [
-  { code: '+221', flag: '🇸🇳', label: '+221' },
-  { code: '+225', flag: '🇨🇮', label: '+225' },
-  { code: '+237', flag: '🇨🇲', label: '+237' },
-  { code: '+224', flag: '🇬🇳', label: '+224' },
-  { code: '+223', flag: '🇲🇱', label: '+223' },
-  { code: '+229', flag: '🇧🇯', label: '+229' },
-  { code: '+228', flag: '🇹🇬', label: '+228' },
-  { code: '+242', flag: '🇨🇬', label: '+242' },
-  { code: '+243', flag: '🇨🇩', label: '+243' },
-  { code: '+226', flag: '🇧🇫', label: '+226' },
-  { code: '+241', flag: '🇬🇦', label: '+241' },
-  { code: '+55', flag: '🇧🇷', label: '+55' },
-  { code: '+33', flag: '🇫🇷', label: '+33' },
-  { code: '+1', flag: '🇺🇸', label: '+1' },
-  { code: '+', flag: '🌐', label: '+' },
-];
-
 export const RegistrationPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -112,23 +78,25 @@ export const RegistrationPage: React.FC = () => {
   const toast = useToast();
 
   const preselectedUniversity = searchParams.get('universite') || '';
-  const preselectedLevel = searchParams.get('niveau') || 'Niveau A1 — Débutant';
-  const preselectedMode = searchParams.get('mode') || 'Présentiel au Brésil';
+  const preselectedLevel = searchParams.get('niveau') || '';
+  const preselectedMode = searchParams.get('mode') || '';
 
-  // Form State
+  // Form State (aucune pré-sélection sur les selects obligatoires pour éviter les soumissions automatiques)
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [email, setEmail] = useState('');
-  const [dialCode, setDialCode] = useState('+221');
+  const [dialIso, setDialIso] = useState('TG');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [country, setCountry] = useState('Sénégal');
+  const [country, setCountry] = useState('');
+  const selectedDialCountry = WORLD_COUNTRIES.find((c) => c.iso === dialIso) || WORLD_COUNTRIES.find((c) => c.iso === 'TG')!;
+  const dialCode = selectedDialCountry.dialCode;
   const [desiredLevel, setDesiredLevel] = useState(preselectedLevel);
   const [previousLevelFile, setPreviousLevelFile] = useState<File | null>(null);
   const [studyMode, setStudyMode] = useState(preselectedMode);
   const [rhythm, setRhythm] = useState<'day' | 'evening'>('day');
-  const [studyPurpose, setStudyPurpose] = useState('etudes_superieures');
-  const [cityChoice, setCityChoice] = useState('Brasília (Capitale)');
+  const [studyPurpose, setStudyPurpose] = useState('');
+  const [cityChoice, setCityChoice] = useState('');
   const [targetUniversity, setTargetUniversity] = useState(preselectedUniversity);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -149,7 +117,7 @@ export const RegistrationPage: React.FC = () => {
     selectedLevelObjForOffer?.offers?.find((o) => o.study_mode === targetOfferMode) ||
     selectedLevelObjForOffer?.offers?.[0] ||
     null;
-  const showScheduleSelector = isOnlineSelected || Boolean(matchedOffer?.evening_enabled);
+  const showScheduleSelector = Boolean(studyMode) && (isOnlineSelected || Boolean(matchedOffer?.evening_enabled));
   const formatOfferPrice = (amount?: number | null, currency?: string) => {
     if (amount === undefined || amount === null || Number.isNaN(Number(amount))) return '';
     const curr = (currency || 'EUR').toUpperCase();
@@ -194,8 +162,9 @@ export const RegistrationPage: React.FC = () => {
           }));
           setLevels(list);
           setDesiredLevel((prev) => {
-            const matchById = list.find((item: LevelOption) => item.name === prev);
-            return matchById ? matchById.name : list[0].name;
+            if (!prev) return '';
+            const matchById = list.find((item: LevelOption) => item.name === prev || item.code === prev);
+            return matchById ? matchById.name : '';
           });
         }
       })
@@ -232,7 +201,7 @@ export const RegistrationPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const fullPhone = dialCode === '+' ? phoneNumber : `${dialCode} ${phoneNumber}`.trim();
+      const fullPhone = `${dialCode} ${phoneNumber}`.trim();
 
       // Résoudre les IDs sélectionnés pour lier directement aux tables de la base de données
       const selectedLevelObj = levels.find((l) => l.name === desiredLevel || l.code === desiredLevel);
@@ -313,6 +282,15 @@ export const RegistrationPage: React.FC = () => {
       {/* Centered Glassmorphism Card */}
       <main className="glass-auth-main">
         <div className="glass-card glass-card-registration">
+          <button
+            type="button"
+            className="glass-card-close-btn"
+            onClick={() => navigate('/')}
+            aria-label={t.auth.backHome}
+            title={t.auth.backHome}
+          >
+            <X size={18} />
+          </button>
           {isSuccess ? (
             <div className="glass-success-view">
               <div className="glass-icon-badge success">
@@ -397,6 +375,9 @@ export const RegistrationPage: React.FC = () => {
                       onChange={(e) => setStudyPurpose(e.target.value)}
                       required
                     >
+                      <option value="" disabled>
+                        {lang === 'en' ? '-- Study purpose --' : lang === 'pt' ? '-- Objetivo de estudo --' : '-- Objet d’étude --'}
+                      </option>
                       <option value="etudes_superieures">{t.auth.purposeStudies}</option>
                       <option value="business_affaires">{t.auth.purposeBusiness}</option>
                       <option value="travail">{t.auth.purposeWork}</option>
@@ -427,13 +408,24 @@ export const RegistrationPage: React.FC = () => {
                     <div className="glass-phone-combined">
                       <select
                         className="glass-input glass-select glass-dial-select"
-                        value={dialCode}
-                        onChange={(e) => setDialCode(e.target.value)}
+                        value={dialIso}
+                        required
+                        onChange={(e) => {
+                          const newIso = e.target.value;
+                          setDialIso(newIso);
+                          const match = WORLD_COUNTRIES.find((c) => c.iso === newIso);
+                          if (match) {
+                            setCountry(match.name);
+                          }
+                        }}
                         aria-label="Indicatif pays"
                       >
-                        {dialCodeList.map((item) => (
-                          <option key={item.code} value={item.code}>
-                            {item.flag} {item.label}
+                        <option value="" disabled>
+                          {lang === 'en' ? 'Code' : lang === 'pt' ? 'DDI' : 'Indicatif'}
+                        </option>
+                        {WORLD_COUNTRIES.map((item) => (
+                          <option key={item.iso} value={item.iso}>
+                            {item.flag} {item.dialCode} — {item.name}
                           </option>
                         ))}
                       </select>
@@ -456,11 +448,15 @@ export const RegistrationPage: React.FC = () => {
                     <select
                       className="glass-input glass-select"
                       value={desiredLevel}
+                      required
                       onChange={(e) => {
                         setDesiredLevel(e.target.value);
                         setPreviousLevelFile(null);
                       }}
                     >
+                      <option value="" disabled>
+                        {lang === 'en' ? '-- Level --' : lang === 'pt' ? '-- Nível --' : '-- Niveau --'}
+                      </option>
                       {levels.map((lvl) => (
                         <option key={lvl.id || lvl.code} value={lvl.name}>
                           {lvl.name}
@@ -474,8 +470,12 @@ export const RegistrationPage: React.FC = () => {
                     <select
                       className="glass-input glass-select"
                       value={studyMode}
+                      required
                       onChange={(e) => setStudyMode(e.target.value)}
                     >
+                      <option value="" disabled>
+                        {lang === 'en' ? '-- Study mode --' : lang === 'pt' ? '-- Modalidade --' : '-- Modalité --'}
+                      </option>
                       <option value="Présentiel au Brésil">{t.auth.modeInPerson}</option>
                       <option value="Présentiel au Brésil (Visa Visiteur)">{t.auth.modeVisitor}</option>
                       <option value="100% En Ligne">{t.auth.modeOnline}</option>
@@ -609,9 +609,13 @@ export const RegistrationPage: React.FC = () => {
                     <select
                       className="glass-input glass-select"
                       value={cityChoice}
+                      required={!studyMode.includes('Ligne')}
                       onChange={(e) => setCityChoice(e.target.value)}
                       disabled={studyMode.includes('Ligne')}
                     >
+                      <option value="" disabled>
+                        {lang === 'en' ? '-- City --' : lang === 'pt' ? '-- Cidade --' : '-- Ville --'}
+                      </option>
                       {cities.map((c) => (
                         <option key={c.id || c.name} value={c.name}>
                           {c.name}{c.state_code ? ` (${c.state_code})` : ''}
@@ -645,26 +649,24 @@ export const RegistrationPage: React.FC = () => {
                     <select
                       className="glass-input glass-select"
                       value={country}
+                      required
                       onChange={(e) => {
                         const newCountry = e.target.value;
                         setCountry(newCountry);
-                        if (countryDialCodes[newCountry]) {
-                          setDialCode(countryDialCodes[newCountry]);
+                        const match = WORLD_COUNTRIES.find((c) => c.name === newCountry);
+                        if (match) {
+                          setDialIso(match.iso);
                         }
                       }}
                     >
-                      <option value="Sénégal">Sénégal</option>
-                      <option value="Côte d'Ivoire">Côte d'Ivoire</option>
-                      <option value="Cameroun">Cameroun</option>
-                      <option value="Guinée">Guinée</option>
-                      <option value="Mali">Mali</option>
-                      <option value="Bénin">Bénin</option>
-                      <option value="Togo">Togo</option>
-                      <option value="Congo">Congo</option>
-                      <option value="RD Congo">RD Congo</option>
-                      <option value="Burkina Faso">Burkina Faso</option>
-                      <option value="Gabon">Gabon</option>
-                      <option value="Autre pays">Autre pays</option>
+                      <option value="" disabled>
+                        {lang === 'en' ? '-- Country --' : lang === 'pt' ? '-- País --' : '-- Pays --'}
+                      </option>
+                      {WORLD_COUNTRIES.map((c) => (
+                        <option key={c.iso} value={c.name}>
+                          {c.flag} {c.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

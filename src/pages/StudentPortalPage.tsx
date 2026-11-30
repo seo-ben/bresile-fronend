@@ -67,6 +67,17 @@ interface EnrollmentInfo {
     gateway_reference?: string | null;
     confirmed_at?: string | null;
   }>;
+  pending_mobile_money_payments?: Array<{
+    id: number;
+    reference: string;
+    purpose?: string;
+    amount: number;
+    currency: string;
+    status: string;
+    rejection_reason?: string | null;
+    checkout_url: string;
+    created_at?: string | null;
+  }>;
 }
 
 interface StudentRequestItem {
@@ -226,7 +237,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     j6Tag: 'Étape finale',
     j6Desc:
       "Délivrance de l'ensemble des pièces consulaires pour le Visa VITEM IV. Garantie contractuelle de remboursement de 85% de la somme versée en cas de refus consulaire.",
-    payTabTitle: 'Plan de Règlement & Suivi des Échéances (Carte Bancaire & Virement)',
+    payTabTitle: 'Plan de Règlement & Suivi des Échéances',
     payModeLabel: 'Choisissez votre mode de règlement :',
     payModeFullTitle: 'Payer la totalité (Comptant — 1 seule fois)',
     payModeFullSub: 'Règlement intégral du niveau en un seul versement • Attestation immédiate',
@@ -399,7 +410,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     j6Tag: 'Final step',
     j6Desc:
       'Issuance of all consulate documents for the VITEM IV Visa. Contractual 85% refund guarantee in case of visa denial.',
-    payTabTitle: 'Payment Plan & Installment Schedule (Bank Card & Wire Transfer)',
+    payTabTitle: 'Payment Plan & Installment Schedule',
     payModeLabel: 'Choose your payment option:',
     payModeFullTitle: 'Pay in Full (Single lump-sum payment)',
     payModeFullSub: 'Full level tuition in one payment • Immediate certificate issuance',
@@ -572,7 +583,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     j6Tag: 'Etapa final',
     j6Desc:
       'Emissão de toda a documentação consular para o Visto VITEM IV. Garantia contratual de reembolso de 85% em caso de recusa consular.',
-    payTabTitle: 'Plano de Pagamento & Controle de Parcelas (Cartão Bancário & Transferência)',
+    payTabTitle: 'Plano de Pagamento & Controle de Parcelas',
     payModeLabel: 'Escolha sua forma de pagamento:',
     payModeFullTitle: 'Pagar o valor total (À vista — parcela única)',
     payModeFullSub: 'Quitação integral do nível de uma só vez • Declaração imediata',
@@ -669,6 +680,173 @@ export const StudentPortalPage: React.FC = () => {
 
   const [paymentPlanChoice, setPaymentPlanChoice] = useState<'full' | 'installments'>('installments');
   const [isProcessingStripe, setIsProcessingStripe] = useState(false);
+  const [verifyingMmRef, setVerifyingMmRef] = useState<string | null>(null);
+  const [altPaymentModal, setAltPaymentModal] = useState<{
+    loading: boolean;
+    error?: string | null;
+    code: string;
+    checkoutUrl: string;
+    amount: number;
+    amountXof: number;
+    description: string;
+    currency: string;
+  } | null>(null);
+
+  const openAltPaymentModal = async (
+    amount: number,
+    description: string,
+    currency = 'EUR',
+    purpose: 'service_fee' | 'level_fee' = 'level_fee'
+  ) => {
+    const token = localStorage.getItem('student_token');
+    if (!token) {
+      toast.error('Veuillez vous reconnecter pour initialiser un paiement.');
+      return;
+    }
+
+    setAltPaymentModal({
+      loading: true,
+      error: null,
+      code: '',
+      checkoutUrl: '',
+      amount,
+      amountXof: 0,
+      description,
+      currency,
+    });
+
+    try {
+      const res = await fetch(API_ENDPOINTS.mobileMoneyCreate, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          enrollment_id: latestEnrollment?.id || undefined,
+          amount,
+          currency,
+          description,
+          purpose,
+          frontend_origin: window.location.origin,
+        }),
+      });
+      const payload = await res.json();
+
+      if (res.ok && payload?.data?.reference && payload?.data?.checkout_url) {
+        const ref = String(payload.data.reference);
+        localStorage.setItem('pending_mm_reference', ref);
+        setAltPaymentModal({
+          loading: false,
+          error: null,
+          code: ref,
+          checkoutUrl: String(payload.data.checkout_url),
+          amount,
+          amountXof: Number(payload.data.amount_xof || 0),
+          description,
+          currency,
+        });
+      } else {
+        setAltPaymentModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                loading: false,
+                error:
+                  payload?.message ||
+                  'Impossible de générer la référence de paiement sur la passerelle.',
+              }
+            : null
+        );
+      }
+    } catch {
+      setAltPaymentModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              loading: false,
+              error: 'Impossible de joindre le serveur de paiement.',
+            }
+          : null
+      );
+    }
+  };
+
+  const handleVerifyMobileMoney = async (reference: string) => {
+    const token = localStorage.getItem('student_token');
+    if (!token || !reference) return;
+
+    setVerifyingMmRef(reference);
+    try {
+      const res = await fetch(API_ENDPOINTS.mobileMoneyVerify, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reference }),
+      });
+      const payload = await res.json();
+      const gwStatus = payload?.data?.gateway_status;
+
+      if (gwStatus === 'paid') {
+        localStorage.removeItem('pending_mm_reference');
+        toast.success(
+          lang === 'en'
+            ? `Payment ${reference} confirmed! Your schedule and certificate have been updated.`
+            : lang === 'pt'
+            ? `Pagamento ${reference} confirmado! Seu cronograma e declaração foram atualizados.`
+            : `Paiement ${reference} validé avec succès ! Votre échéancier et votre attestation ont été mis à jour.`,
+          6000
+        );
+      } else if (gwStatus === 'under_review') {
+        toast.info(
+          lang === 'en'
+            ? `Payment ${reference} is under operator review.`
+            : lang === 'pt'
+            ? `Pagamento ${reference} em verificação pelo operador.`
+            : `Paiement ${reference} : vérification en cours par l’opérateur.`
+        );
+      } else if (gwStatus === 'rejected') {
+        const reason = payload?.data?.rejection_reason ? ` (${payload.data.rejection_reason})` : '';
+        toast.error(
+          lang === 'en'
+            ? `Payment ${reference} was not validated${reason}.`
+            : lang === 'pt'
+            ? `Pagamento ${reference} não validado${reason}.`
+            : `Paiement ${reference} non validé${reason}.`,
+          7000
+        );
+      } else {
+        toast.info(payload?.message || `Statut de ${reference} : en attente.`);
+      }
+
+      // Recharger le profil étudiant pour refléter le dernier statut
+      const meRes = await fetch(`${API_ENDPOINTS.me}?lang=${lang}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (meRes.ok) {
+        const mePayload = await meRes.json();
+        if (mePayload?.data) {
+          setUser(mePayload.data);
+          localStorage.setItem('student_user', JSON.stringify(mePayload.data));
+        }
+      }
+    } catch {
+      toast.error('Impossible de vérifier le statut du paiement.');
+    } finally {
+      setVerifyingMmRef(null);
+    }
+  };
+
+  const altMethodLabel =
+    lang === 'en'
+      ? 'Pay by another method'
+      : lang === 'pt'
+      ? 'Pagar por outro meio'
+      : 'Payer par autre moyen';
 
   // Mode édition des informations personnelles
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -881,6 +1059,60 @@ export const StudentPortalPage: React.FC = () => {
           toast.error('Impossible de vérifier le paiement auprès du serveur.');
           refreshStudentProfile();
         });
+    } else if ((params.get('mm_return') === '1' || params.get('reference')) && token) {
+      const mmRef = params.get('reference') || localStorage.getItem('pending_mm_reference') || '';
+      setActiveTab('payments');
+      if (mmRef) {
+        fetch(API_ENDPOINTS.mobileMoneyVerify, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ reference: mmRef }),
+        })
+          .then((res) => res.json())
+          .then((payload) => {
+            const gwStatus = payload?.data?.gateway_status;
+            if (gwStatus === 'paid') {
+              localStorage.removeItem('pending_mm_reference');
+              toast.success(
+                lang === 'en'
+                  ? `Payment ${mmRef} confirmed successfully!`
+                  : lang === 'pt'
+                  ? `Pagamento ${mmRef} confirmado com sucesso!`
+                  : `Paiement ${mmRef} validé avec succès ! Votre dossier a été mis à jour.`,
+                6000
+              );
+            } else if (gwStatus === 'under_review') {
+              toast.info(
+                lang === 'en'
+                  ? `Payment ${mmRef} is currently under review.`
+                  : lang === 'pt'
+                  ? `Pagamento ${mmRef} está em verificação.`
+                  : `Paiement ${mmRef} : vérification en cours par l’opérateur.`
+              );
+            } else if (gwStatus === 'rejected') {
+              const reason = payload?.data?.rejection_reason ? ` — ${payload.data.rejection_reason}` : '';
+              toast.error(
+                lang === 'en'
+                  ? `Payment ${mmRef} was rejected${reason}`
+                  : lang === 'pt'
+                  ? `Pagamento ${mmRef} rejeitado${reason}`
+                  : `Paiement ${mmRef} non validé${reason}`,
+                7000
+              );
+            }
+            refreshStudentProfile();
+            window.history.replaceState({}, document.title, `${window.location.pathname}?tab=payments`);
+          })
+          .catch(() => {
+            refreshStudentProfile();
+          });
+      } else {
+        refreshStudentProfile();
+      }
     } else if (params.get('payment') === 'cancelled') {
       toast.error(
         lang === 'en'
@@ -1133,17 +1365,17 @@ export const StudentPortalPage: React.FC = () => {
 
   const payFullActionText =
     lang === 'en'
-      ? `Pay Full Amount (${formatMoney(totalPrice)}) by Bank Card`
+      ? `Pay ${formatMoney(totalPrice)}`
       : lang === 'pt'
-      ? `Pagar Valor Total (${formatMoney(totalPrice)}) com Cartão Bancário`
-      : `Payer la totalité (${formatMoney(totalPrice)}) par Carte Bancaire`;
+      ? `Pagar ${formatMoney(totalPrice)}`
+      : `Payer ${formatMoney(totalPrice)}`;
 
   const payInst1ActionText =
     lang === 'en'
-      ? `Pay ${formatMoney(inst1Amount)} by Bank Card`
+      ? `Pay ${formatMoney(inst1Amount)}`
       : lang === 'pt'
-      ? `Pagar ${formatMoney(inst1Amount)} com Cartão Bancário`
-      : `Payer ${formatMoney(inst1Amount)} par Carte Bancaire`;
+      ? `Pagar ${formatMoney(inst1Amount)}`
+      : `Payer ${formatMoney(inst1Amount)}`;
 
   return (
     <div className="portal-layout-direct">
@@ -2335,35 +2567,63 @@ export const StudentPortalPage: React.FC = () => {
                         {formatMoney(serviceFee)}
                       </div>
                       {!serviceFeePaid && (
-                        <button
-                          type="button"
-                          className="portal-action-btn"
-                          style={{ background: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', whiteSpace: 'nowrap' }}
-                          disabled={isProcessingStripe}
-                          onClick={() =>
-                            handleStripePayment(
-                              serviceFee,
-                              lang === 'en'
-                                ? `Service Fees — ${formationTitle}`
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+                          <button
+                            type="button"
+                            className="portal-action-btn"
+                            style={{ background: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', whiteSpace: 'nowrap' }}
+                            disabled={isProcessingStripe}
+                            onClick={() =>
+                              handleStripePayment(
+                                serviceFee,
+                                lang === 'en'
+                                  ? `Service Fees — ${formationTitle}`
+                                  : lang === 'pt'
+                                  ? `Taxa de Serviço — ${formationTitle}`
+                                  : `Frais de Service & Démarches — ${formationTitle}`,
+                                currencyCode,
+                                'service_fee'
+                              )
+                            }
+                          >
+                            <span>
+                              {isProcessingStripe
+                                ? pt.stripeLoading
+                                : lang === 'en'
+                                ? `Pay ${formatMoney(serviceFee)}`
                                 : lang === 'pt'
-                                ? `Taxa de Serviço — ${formationTitle}`
-                                : `Frais de Service & Démarches — ${formationTitle}`,
-                              currencyCode,
-                              'service_fee'
-                            )
-                          }
-                        >
-                          <i className="fa-solid fa-credit-card"></i>
-                          <span>
-                            {isProcessingStripe
-                              ? pt.stripeLoading
-                              : lang === 'en'
-                              ? `Pay ${formatMoney(serviceFee)}`
-                              : lang === 'pt'
-                              ? `Pagar ${formatMoney(serviceFee)}`
-                              : `Payer ${formatMoney(serviceFee)}`}
-                          </span>
-                        </button>
+                                ? `Pagar ${formatMoney(serviceFee)}`
+                                : `Payer ${formatMoney(serviceFee)}`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openAltPaymentModal(
+                                serviceFee,
+                                lang === 'en'
+                                  ? `Service Fees — ${formationTitle}`
+                                  : lang === 'pt'
+                                  ? `Taxa de Serviço — ${formationTitle}`
+                                  : `Frais de Service & Démarches — ${formationTitle}`,
+                                currencyCode,
+                                'service_fee'
+                              )
+                            }
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: '0.15rem 0.25rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              color: '#1e40af',
+                              textDecoration: 'underline',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {altMethodLabel}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -2481,26 +2741,50 @@ export const StudentPortalPage: React.FC = () => {
                       <i className="fa-solid fa-circle-check"></i> {lang === 'en' ? 'Fully Paid' : lang === 'pt' ? 'Totalmente Pago' : 'Scolarité intégralement réglée'}
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      className="portal-action-btn"
-                      style={{ marginTop: '0.5rem', width: '100%', background: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                      disabled={isProcessingStripe}
-                      onClick={() => handleStripePayment(remainingAmount > 0 ? remainingAmount : totalPrice, `${pt.fullCardTitle} — ${formationTitle}`, currencyCode)}
-                    >
-                      <i className="fa-solid fa-credit-card" style={{ fontSize: '1.1rem' }}></i>
-                      <span>
-                        {isProcessingStripe
-                          ? pt.stripeLoading
-                          : hasPaidAtLeastOne
-                          ? (lang === 'en'
-                              ? `Pay Remaining Balance (${formatMoney(remainingAmount)}) by Bank Card`
-                              : lang === 'pt'
-                              ? `Pagar Saldo Restante (${formatMoney(remainingAmount)}) com Cartão`
-                              : `Régler le solde restant (${formatMoney(remainingAmount)}) par Carte Bancaire`)
-                          : payFullActionText}
-                      </span>
-                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="portal-action-btn"
+                        style={{ width: '100%', background: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                        disabled={isProcessingStripe}
+                        onClick={() => handleStripePayment(remainingAmount > 0 ? remainingAmount : totalPrice, `${pt.fullCardTitle} — ${formationTitle}`, currencyCode)}
+                      >
+                        <span>
+                          {isProcessingStripe
+                            ? pt.stripeLoading
+                            : hasPaidAtLeastOne
+                            ? (lang === 'en'
+                                ? `Pay ${formatMoney(remainingAmount)}`
+                                : lang === 'pt'
+                                ? `Pagar ${formatMoney(remainingAmount)}`
+                                : `Payer ${formatMoney(remainingAmount)}`)
+                            : payFullActionText}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openAltPaymentModal(
+                            remainingAmount > 0 ? remainingAmount : totalPrice,
+                            `${pt.fullCardTitle} — ${formationTitle}`,
+                            currencyCode
+                          )
+                        }
+                        style={{
+                          width: '100%',
+                          padding: '0.5rem 0.75rem',
+                          borderRadius: '10px',
+                          border: '1px solid #cbd5e1',
+                          background: '#ffffff',
+                          color: '#334155',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {altMethodLabel}
+                      </button>
+                    </div>
                   )}
                 </div>
               ) : (
@@ -2538,16 +2822,34 @@ export const StudentPortalPage: React.FC = () => {
                         {pt.inst1Desc}
                       </div>
                       {inst1Status !== 'paid' && (
-                        <button
-                          type="button"
-                          className="portal-action-btn"
-                          style={{ marginTop: '0.5rem', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                          disabled={isProcessingStripe}
-                          onClick={() => handleStripePayment(inst1Amount, `${pt.inst1Title} — ${formationTitle}`, currencyCode)}
-                        >
-                          <i className="fa-solid fa-credit-card" style={{ fontSize: '1.1rem' }}></i>
-                          <span>{isProcessingStripe ? pt.stripeLoading : payInst1ActionText}</span>
-                        </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+                          <button
+                            type="button"
+                            className="portal-action-btn"
+                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            disabled={isProcessingStripe}
+                            onClick={() => handleStripePayment(inst1Amount, `${pt.inst1Title} — ${formationTitle}`, currencyCode)}
+                          >
+                            <span>{isProcessingStripe ? pt.stripeLoading : payInst1ActionText}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAltPaymentModal(inst1Amount, `${pt.inst1Title} — ${formationTitle}`, currencyCode)}
+                            style={{
+                              width: '100%',
+                              padding: '0.48rem 0.75rem',
+                              borderRadius: '10px',
+                              border: '1px solid #cbd5e1',
+                              background: '#ffffff',
+                              color: '#334155',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {altMethodLabel}
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -2576,24 +2878,42 @@ export const StudentPortalPage: React.FC = () => {
                         {pt.inst2Desc}
                       </div>
                       {inst1Status === 'paid' && inst2Status !== 'paid' && (
-                        <button
-                          type="button"
-                          className="portal-action-btn"
-                          style={{ marginTop: '0.5rem', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                          disabled={isProcessingStripe}
-                          onClick={() => handleStripePayment(inst2Amount, `${pt.inst2Title} — ${formationTitle}`, currencyCode)}
-                        >
-                          <i className="fa-solid fa-credit-card" style={{ fontSize: '1.1rem' }}></i>
-                          <span>
-                            {isProcessingStripe
-                              ? pt.stripeLoading
-                              : lang === 'en'
-                              ? `Pay ${formatMoney(inst2Amount)} by Bank Card`
-                              : lang === 'pt'
-                              ? `Pagar ${formatMoney(inst2Amount)} com Cartão`
-                              : `Payer ${formatMoney(inst2Amount)} par Carte Bancaire`}
-                          </span>
-                        </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+                          <button
+                            type="button"
+                            className="portal-action-btn"
+                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            disabled={isProcessingStripe}
+                            onClick={() => handleStripePayment(inst2Amount, `${pt.inst2Title} — ${formationTitle}`, currencyCode)}
+                          >
+                            <span>
+                              {isProcessingStripe
+                                ? pt.stripeLoading
+                                : lang === 'en'
+                                ? `Pay ${formatMoney(inst2Amount)}`
+                                : lang === 'pt'
+                                ? `Pagar ${formatMoney(inst2Amount)}`
+                                : `Payer ${formatMoney(inst2Amount)}`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAltPaymentModal(inst2Amount, `${pt.inst2Title} — ${formationTitle}`, currencyCode)}
+                            style={{
+                              width: '100%',
+                              padding: '0.48rem 0.75rem',
+                              borderRadius: '10px',
+                              border: '1px solid #cbd5e1',
+                              background: '#ffffff',
+                              color: '#334155',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {altMethodLabel}
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -2626,29 +2946,188 @@ export const StudentPortalPage: React.FC = () => {
                           : `Solde final de la formation ${formationTitle}.`}
                       </div>
                       {inst2Status === 'paid' && inst3Status !== 'paid' && (
-                        <button
-                          type="button"
-                          className="portal-action-btn"
-                          style={{ marginTop: '0.5rem', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                          disabled={isProcessingStripe}
-                          onClick={() => handleStripePayment(inst3Amount, `${pt.inst3Title} — ${formationTitle}`, currencyCode)}
-                        >
-                          <i className="fa-solid fa-credit-card" style={{ fontSize: '1.1rem' }}></i>
-                          <span>
-                            {isProcessingStripe
-                              ? pt.stripeLoading
-                              : lang === 'en'
-                              ? `Pay ${formatMoney(inst3Amount)} by Bank Card`
-                              : lang === 'pt'
-                              ? `Pagar ${formatMoney(inst3Amount)} com Cartão`
-                              : `Payer ${formatMoney(inst3Amount)} par Carte Bancaire`}
-                          </span>
-                        </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+                          <button
+                            type="button"
+                            className="portal-action-btn"
+                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            disabled={isProcessingStripe}
+                            onClick={() => handleStripePayment(inst3Amount, `${pt.inst3Title} — ${formationTitle}`, currencyCode)}
+                          >
+                            <span>
+                              {isProcessingStripe
+                                ? pt.stripeLoading
+                                : lang === 'en'
+                                ? `Pay ${formatMoney(inst3Amount)}`
+                                : lang === 'pt'
+                                ? `Pagar ${formatMoney(inst3Amount)}`
+                                : `Payer ${formatMoney(inst3Amount)}`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAltPaymentModal(inst3Amount, `${pt.inst3Title} — ${formationTitle}`, currencyCode)}
+                            style={{
+                              width: '100%',
+                              padding: '0.48rem 0.75rem',
+                              borderRadius: '10px',
+                              border: '1px solid #cbd5e1',
+                              background: '#ffffff',
+                              color: '#334155',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {altMethodLabel}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
                 </>
               )}
+
+              {/* Suivi des paiements Mobile Money en cours / en vérification / rejetés */}
+              {latestEnrollment?.pending_mobile_money_payments &&
+                latestEnrollment.pending_mobile_money_payments.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: '1.5rem',
+                      padding: '1rem 1.15rem',
+                      borderRadius: '12px',
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                    }}
+                  >
+                    <h4 style={{ fontSize: '0.88rem', fontWeight: 750, color: '#92400e', margin: '0 0 0.75rem 0' }}>
+                      <i className="fa-solid fa-mobile-screen-button" style={{ marginRight: '6px' }}></i>
+                      {lang === 'en'
+                        ? 'Pending Mobile Money Transactions (Moov / Mixx)'
+                        : lang === 'pt'
+                        ? 'Pagamentos Mobile Money em acompanhamento'
+                        : 'Suivi de vos paiements Mobile Money (Moov / Mixx)'}
+                    </h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                      {latestEnrollment.pending_mobile_money_payments.map((mp) => {
+                        const isRejected = mp.status === 'failed';
+                        const isUnderReview = mp.status === 'awaiting_confirmation';
+                        return (
+                          <div
+                            key={mp.id}
+                            style={{
+                              background: '#ffffff',
+                              border: `1px solid ${isRejected ? '#fecaca' : '#e2e8f0'}`,
+                              borderRadius: '10px',
+                              padding: '0.75rem 0.9rem',
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '0.75rem',
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <strong style={{ fontFamily: '"Courier New", monospace', fontSize: '0.88rem', color: '#1e3a8a' }}>
+                                  {mp.reference}
+                                </strong>
+                                <span
+                                  style={{
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '999px',
+                                    background: isRejected ? '#fee2e2' : isUnderReview ? '#fef3c7' : '#e0f2fe',
+                                    color: isRejected ? '#991b1b' : isUnderReview ? '#92400e' : '#075985',
+                                  }}
+                                >
+                                  {isRejected
+                                    ? lang === 'en'
+                                      ? 'Not validated'
+                                      : lang === 'pt'
+                                      ? 'Não validado'
+                                      : 'Paiement non validé'
+                                    : isUnderReview
+                                    ? lang === 'en'
+                                      ? 'Under review'
+                                      : lang === 'pt'
+                                      ? 'Em verificação'
+                                      : 'Vérification en cours'
+                                    : lang === 'en'
+                                    ? 'Pending'
+                                    : lang === 'pt'
+                                    ? 'Pendente'
+                                    : 'En attente'}
+                                </span>
+                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+                                  {Math.round(mp.amount).toLocaleString('fr-FR')} FCFA
+                                </span>
+                              </div>
+                              {mp.rejection_reason && (
+                                <div style={{ fontSize: '0.78rem', color: '#b91c1c', marginTop: '0.25rem' }}>
+                                  {mp.rejection_reason}
+                                </div>
+                              )}
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <button
+                                type="button"
+                                disabled={verifyingMmRef === mp.reference}
+                                onClick={() => handleVerifyMobileMoney(mp.reference)}
+                                style={{
+                                  padding: '0.4rem 0.75rem',
+                                  borderRadius: '8px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#f8fafc',
+                                  color: '#0f172a',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {verifyingMmRef === mp.reference
+                                  ? '...'
+                                  : lang === 'en'
+                                  ? 'Check status'
+                                  : lang === 'pt'
+                                  ? 'Verificar status'
+                                  : 'Vérifier le statut'}
+                              </button>
+                              <a
+                                href={mp.checkout_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{
+                                  padding: '0.4rem 0.75rem',
+                                  borderRadius: '8px',
+                                  background: isRejected ? '#dc2626' : '#0f172a',
+                                  color: '#ffffff',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                  textDecoration: 'none',
+                                }}
+                              >
+                                {isRejected
+                                  ? lang === 'en'
+                                    ? 'View reason / Retry'
+                                    : lang === 'pt'
+                                    ? 'Ver motivo / Tentar novamente'
+                                    : 'Voir le motif / Relancer'
+                                  : lang === 'en'
+                                  ? 'Open payment'
+                                  : lang === 'pt'
+                                  ? 'Abrir pagamento'
+                                  : 'Finaliser / Reçu'}
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
               {/* Historique des paiements confirmés */}
               {latestEnrollment?.payments && latestEnrollment.payments.length > 0 && (
@@ -3412,6 +3891,207 @@ export const StudentPortalPage: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* Modal : Payer par autre moyen (Code unique + Redirection vers site externe) */}
+      {altPaymentModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setAltPaymentModal(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(15, 23, 42, 0.56)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '440px',
+              background: '#ffffff',
+              borderRadius: '20px',
+              padding: '1.75rem',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)',
+              position: 'relative',
+              textAlign: 'center',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setAltPaymentModal(null)}
+              aria-label="Fermer"
+              style={{
+                position: 'absolute',
+                top: '1rem',
+                right: '1rem',
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                border: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                color: '#334155',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.95rem',
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
+              {altMethodLabel}
+            </h3>
+            <p style={{ margin: '0 0 1.25rem', fontSize: '0.86rem', color: '#475569' }}>
+              {altPaymentModal.description} —{' '}
+              <strong style={{ color: '#0f172a' }}>
+                {formatMoney(altPaymentModal.amount, altPaymentModal.currency)}
+              </strong>
+              {altPaymentModal.amountXof > 0 && altPaymentModal.currency !== 'XOF' && (
+                <span> ({Math.round(altPaymentModal.amountXof).toLocaleString('fr-FR')} FCFA)</span>
+              )}
+            </p>
+
+            {altPaymentModal.loading ? (
+              <div style={{ padding: '1.75rem 0', color: '#475569', fontSize: '0.9rem', fontWeight: 600 }}>
+                <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px', color: '#1e3a8a' }}></i>
+                {lang === 'en'
+                  ? 'Generating your unique payment reference...'
+                  : lang === 'pt'
+                  ? 'Gerando sua referência única de pagamento...'
+                  : 'Génération de votre référence unique de paiement...'}
+              </div>
+            ) : altPaymentModal.error ? (
+              <div
+                style={{
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
+                  borderRadius: '12px',
+                  padding: '0.9rem 1rem',
+                  fontSize: '0.85rem',
+                  marginBottom: '1rem',
+                }}
+              >
+                {altPaymentModal.error}
+              </div>
+            ) : (
+              <>
+                <div
+                  style={{
+                    background: '#f8fafc',
+                    border: '1.5px dashed #94a3b8',
+                    borderRadius: '14px',
+                    padding: '1rem 1.1rem',
+                    marginBottom: '1.25rem',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                      color: '#64748b',
+                      marginBottom: '0.35rem',
+                    }}
+                  >
+                    {lang === 'en'
+                      ? 'Unique Payment Reference (Moov / Mixx)'
+                      : lang === 'pt'
+                      ? 'Referência Única de Pagamento (Moov / Mixx)'
+                      : 'Référence unique de paiement (Moov / Mixx)'}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.6rem',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: '"Courier New", Courier, monospace',
+                        fontSize: '1.25rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        color: '#1e3a8a',
+                      }}
+                    >
+                      {altPaymentModal.code}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (navigator.clipboard) {
+                          navigator.clipboard.writeText(altPaymentModal.code);
+                          toast.success(
+                            lang === 'en'
+                              ? 'Code copied!'
+                              : lang === 'pt'
+                              ? 'Código copiado!'
+                              : 'Code copié !'
+                          );
+                        }
+                      }}
+                      title={lang === 'en' ? 'Copy code' : lang === 'pt' ? 'Copiar código' : 'Copier le code'}
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        color: '#334155',
+                        borderRadius: '8px',
+                        padding: '0.32rem 0.55rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <i className="fa-regular fa-copy"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (altPaymentModal.checkoutUrl) {
+                      window.location.href = altPaymentModal.checkoutUrl;
+                    }
+                  }}
+                  className="portal-action-btn"
+                  style={{
+                    width: '100%',
+                    background: '#0f172a',
+                    color: '#ffffff',
+                    padding: '0.85rem 1.25rem',
+                    fontSize: '0.95rem',
+                    fontWeight: 800,
+                    borderRadius: '12px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <span>
+                    {lang === 'en' ? 'Pay' : lang === 'pt' ? 'Pagar' : 'Payer'}
+                  </span>
+                  <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '0.82rem' }}></i>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

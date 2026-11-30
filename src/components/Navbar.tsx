@@ -74,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
           <div className="header-right header-desktop-nav">
             <a href="/#formations" className="header-link">{t.nav.programs}</a>
             <a href="/#schema" className="header-link">
-              {lang === 'en' ? 'Roadmap' : lang === 'pt' ? 'Esquema' : 'Schéma'}
+              {lang === 'en' ? 'How it works' : lang === 'pt' ? 'Como funciona' : 'Comment ça marche'}
             </a>
             <a href="/#partenaires" className="header-link">{t.nav.universities}</a>
             {!isLoggedIn && (
@@ -191,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
               </a>
               <a href="/#schema" className="drawer-link-item" onClick={handleNavClick}>
                 <i className="fa-solid fa-diagram-project"></i>
-                <span>{lang === 'en' ? 'Roadmap' : lang === 'pt' ? 'Esquema' : 'Schéma'}</span>
+                <span>{lang === 'en' ? 'How it works' : lang === 'pt' ? 'Como funciona' : 'Comment ça marche'}</span>
               </a>
               <a href="/#timeline" className="drawer-link-item" onClick={handleNavClick}>
                 <i className="fa-solid fa-route"></i>

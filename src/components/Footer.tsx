@@ -3,35 +3,22 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { API_ENDPOINTS } from '../config/api';
 import { useSiteSettings } from './SiteSettingsContext';
+import { WORLD_COUNTRIES } from '../data/worldCountries';
 
 interface FooterProps {
   onOpenRegister: () => void;
 }
 
-const whatsappDialCodes = [
-  { code: '+221', flag: '🇸🇳', country: 'Sénégal' },
-  { code: '+225', flag: '🇨🇮', country: "Côte d'Ivoire" },
-  { code: '+237', flag: '🇨🇲', country: 'Cameroun' },
-  { code: '+224', flag: '🇬🇳', country: 'Guinée' },
-  { code: '+223', flag: '🇲🇱', country: 'Mali' },
-  { code: '+229', flag: '🇧🇯', country: 'Bénin' },
-  { code: '+228', flag: '🇹🇬', country: 'Togo' },
-  { code: '+242', flag: '🇨🇬', country: 'Congo' },
-  { code: '+243', flag: '🇨🇩', country: 'RD Congo' },
-  { code: '+226', flag: '🇧🇫', country: 'Burkina Faso' },
-  { code: '+241', flag: '🇬🇦', country: 'Gabon' },
-  { code: '+55', flag: '🇧🇷', country: 'Brésil' },
-  { code: '+33', flag: '🇫🇷', country: 'France' },
-  { code: '+1', flag: '🇺🇸', country: 'International' },
-];
-
 export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
   const { lang, t } = useLanguage();
   const siteSettings = useSiteSettings();
-  const [dialCode, setDialCode] = useState('+221');
+  const [dialIso, setDialIso] = useState('TG');
   const [phoneInput, setPhoneInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
+
+  const selectedDialCountry =
+    WORLD_COUNTRIES.find((c) => c.iso === dialIso) || WORLD_COUNTRIES.find((c) => c.iso === 'TG')!;
 
   const handleCtaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,8 +28,6 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
     setIsSending(true);
     setSentSuccess(false);
 
-    const selectedCountry = whatsappDialCodes.find((d) => d.code === dialCode)?.country || '';
-
     try {
       await fetch(`${API_ENDPOINTS.whatsappLead}?lang=${lang}`, {
         method: 'POST',
@@ -51,8 +36,8 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
           Accept: 'application/json',
         },
         body: JSON.stringify({
-          dial_code: dialCode,
-          country_name: selectedCountry,
+          dial_code: selectedDialCountry.dialCode,
+          country_name: selectedDialCountry.name,
           phone_number: cleaned,
           locale: lang,
         }),
@@ -82,8 +67,8 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
           <form className="footer-cta-capsule-bar reveal-left reveal-delay-1" onSubmit={handleCtaSubmit}>
             <div className="capsule-input-prefix" style={{ paddingRight: '0.25rem', display: 'flex', alignItems: 'center' }}>
               <select
-                value={dialCode}
-                onChange={(e) => setDialCode(e.target.value)}
+                value={dialIso}
+                onChange={(e) => setDialIso(e.target.value)}
                 aria-label="Indicatif pays WhatsApp"
                 style={{
                   border: 'none',
@@ -95,11 +80,12 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
                   color: '#0f172a',
                   cursor: 'pointer',
                   outline: 'none',
+                  maxWidth: '130px',
                 }}
               >
-                {whatsappDialCodes.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.flag} {d.code}
+                {WORLD_COUNTRIES.map((c) => (
+                  <option key={c.iso} value={c.iso}>
+                    {c.flag} {c.dialCode} ({c.name})
                   </option>
                 ))}
               </select>

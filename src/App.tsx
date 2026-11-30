@@ -17,6 +17,7 @@ import { Footer } from './components/Footer';
 import { LanguagePrePage } from './components/LanguagePrePage';
 import { RegistrationPage } from './pages/RegistrationPage';
 import { LoginPage } from './pages/LoginPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { StudentPortalPage } from './pages/StudentPortalPage';
 import { AboutPage } from './pages/AboutPage';
 import { VerifyCertificatePage } from './pages/VerifyCertificatePage';
@@ -98,6 +99,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/inscription" element={<RegistrationPage />} />
             <Route path="/connexion" element={<LoginPage />} />
+            <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
             <Route path="/portail" element={<StudentPortalPage />} />
             <Route path="/espace-etudiant" element={<StudentPortalPage />} />
             <Route path="/a-propos" element={<AboutPage />} />

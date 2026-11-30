@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
+  X,
 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
@@ -86,6 +87,15 @@ export const LoginPage: React.FC = () => {
       {/* Main Centered Frosted Glass Card */}
       <main className="glass-auth-main">
         <div className="glass-card glass-card-login">
+          <button
+            type="button"
+            className="glass-card-close-btn"
+            onClick={() => navigate('/')}
+            aria-label={t.auth.backHome}
+            title={t.auth.backHome}
+          >
+            <X size={18} />
+          </button>
           {isSuccess ? (
             <div className="glass-success-view">
               <div className="glass-icon-badge success">
@@ -161,16 +171,9 @@ export const LoginPage: React.FC = () => {
                     <span>{t.auth.rememberMe}</span>
                   </label>
 
-                  <a
-                    href="#forgot"
-                    className="glass-forgot-link"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      toast.info(t.auth.forgotAlert);
-                    }}
-                  >
+                  <Link to="/mot-de-passe-oublie" className="glass-forgot-link">
                     {t.auth.forgotPassword}
-                  </a>
+                  </Link>
                 </div>
 
                 {/* Dark submit button */}

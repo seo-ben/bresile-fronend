@@ -17,6 +17,7 @@ export interface SiteSettings {
   cert_director_title?: string;
   cert_weekly_hours?: string;
   cert_legal_footer?: string;
+  alt_payment_url?: string;
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
