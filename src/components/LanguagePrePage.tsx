@@ -223,8 +223,18 @@ export const LanguagePrePage: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="lang-prepage-title"
+      style={{
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+      }}
     >
-      <div className={`lang-prepage-card ${isClosing ? 'is-closing' : ''}`}>
+      <div
+        className={`lang-prepage-card ${isClosing ? 'is-closing' : ''}`}
+        style={{
+          backdropFilter: 'blur(28px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(28px) saturate(160%)',
+        }}
+      >
         {/* Globe 3D orbital en haut de la carte */}
         <div className="lang-prepage-globe-wrap">
           <GlobeEmblemSvg />
