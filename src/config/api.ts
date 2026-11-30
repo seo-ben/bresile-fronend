@@ -29,8 +29,6 @@ export const API_ENDPOINTS = {
   stripeVerify: `${API_BASE_URL}/api/v1/payments/stripe/verify`,
   mobileMoneyCreate: `${API_BASE_URL}/api/v1/payments/mobile-money/create`,
   mobileMoneyVerify: `${API_BASE_URL}/api/v1/payments/mobile-money/verify`,
-  mobileMoneyCreate: `${API_BASE_URL}/api/v1/payments/mobile-money/create`,
-  mobileMoneyVerify: `${API_BASE_URL}/api/v1/payments/mobile-money/verify`,
   whatsappLead: `${API_BASE_URL}/api/v1/leads/whatsapp`,
   siteSettings: `${API_BASE_URL}/api/v1/site/settings`,
   studentRequests: `${API_BASE_URL}/api/v1/student-requests`,
