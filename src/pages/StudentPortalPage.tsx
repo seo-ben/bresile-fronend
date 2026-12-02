@@ -856,7 +856,7 @@ export const StudentPortalPage: React.FC = () => {
   const [editBirthDate, setEditBirthDate] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editCountryCode, setEditCountryCode] = useState('');
-  const [editStudyPurpose, setEditStudyPurpose] = useState('etudes_superieures');
+  const [editStudyPurpose, setEditStudyPurpose] = useState('social');
   const [editRhythm, setEditRhythm] = useState<'day' | 'evening'>('day');
 
   const startEditProfile = () => {
@@ -865,7 +865,7 @@ export const StudentPortalPage: React.FC = () => {
     setEditBirthDate(user?.profile?.birth_date ? String(user.profile.birth_date).slice(0, 10) : '');
     setEditPhone(user?.profile?.phone || '');
     setEditCountryCode(user?.profile?.country_code || '');
-    setEditStudyPurpose((latestEnrollment as any)?.study_purpose || 'etudes_superieures');
+    setEditStudyPurpose((latestEnrollment as any)?.study_purpose || 'social');
     setEditRhythm(latestEnrollment?.rhythm === 'evening' ? 'evening' : 'day');
     setIsEditingProfile(true);
   };
@@ -2240,13 +2240,10 @@ export const StudentPortalPage: React.FC = () => {
                       onChange={(e) => setEditStudyPurpose(e.target.value)}
                       style={{ padding: '0.6rem 0.75rem', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.88rem' }}
                     >
-                      <option value="etudes_superieures">Études supérieures / Université</option>
-                      <option value="business_affaires">Business & Affaires</option>
-                      <option value="travail">Travail / Carrière professionnelle</option>
-                      <option value="conversation">Conversation uniquement</option>
-                      <option value="celpe_bras">Préparation Examen CELPE-Bras</option>
-                      <option value="tourisme_immersion">Voyage & Immersion culturelle</option>
-                      <option value="autre">Autre projet</option>
+                      <option value="social">Social</option>
+                      <option value="professionnel">
+                        {lang === 'en' ? 'Professional' : lang === 'pt' ? 'Profissional' : 'Professionnel'}
+                      </option>
                     </select>
                   </div>
 

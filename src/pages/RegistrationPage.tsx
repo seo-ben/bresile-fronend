@@ -378,13 +378,10 @@ export const RegistrationPage: React.FC = () => {
                       <option value="" disabled>
                         {lang === 'en' ? '-- Study purpose --' : lang === 'pt' ? '-- Objetivo de estudo --' : '-- Objet d’étude --'}
                       </option>
-                      <option value="etudes_superieures">{t.auth.purposeStudies}</option>
-                      <option value="business_affaires">{t.auth.purposeBusiness}</option>
-                      <option value="travail">{t.auth.purposeWork}</option>
-                      <option value="conversation">{t.auth.purposeConversation}</option>
-                      <option value="celpe_bras">{t.auth.purposeCelpe}</option>
-                      <option value="tourisme_immersion">{t.auth.purposeImmersion}</option>
-                      <option value="autre">{t.auth.purposeOther}</option>
+                      <option value="social">Social</option>
+                      <option value="professionnel">
+                        {lang === 'en' ? 'Professional' : lang === 'pt' ? 'Profissional' : 'Professionnel'}
+                      </option>
                     </select>
                   </div>
                 </div>
