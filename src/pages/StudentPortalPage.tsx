@@ -290,7 +290,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     j4Title: 'Étape 4 : Examens en Classe & Validation du A1',
     j4Tag: 'Étape suivante',
     j4Desc:
-      "Examens réguliers. Moyenne minimale de réussite fixée par l'administration (14/20 requise) pour valider le niveau et passer au niveau supérieur.",
+      "Examens réguliers. Moyenne minimale de réussite fixée par l'école (14/20 requise) pour valider le niveau et passer au niveau supérieur.",
     j5Title: 'Étape 5 : Réinscription et Choix du Niveau A2',
     j5Tag: 'À venir',
     j5Desc:
@@ -327,7 +327,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     inst3Desc: 'Solde final de la formation Niveau A1.',
     wireTitle: 'Option de Règlement par Virement Bancaire',
     wireDesc:
-      "Si vous effectuez un virement bancaire sur le compte officiel de l'école (IBAN transmis par e-mail), veuillez renseigner votre référence de virement bancaire pour confirmation manuelle par l'administrateur.",
+      "Si vous effectuez un virement bancaire sur le compte officiel de l'école (IBAN transmis par e-mail), veuillez renseigner votre référence de virement bancaire pour confirmation manuelle par l'école.",
     coursesTabTitle: 'Suivi Pédagogique, Assiduité & Examens',
     attCaption: "Compteur d'Assiduité",
     attVal: "0h d'absence",
@@ -340,7 +340,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     visaTabTitle: 'Dossier Consulaire Visa VITEM IV & Pièces Délivrées',
     visaInfo:
       "Pour votre demande de Visa d'études (VITEM IV) auprès de la section consulaire de l'Ambassade du Brésil, l'école Brasil·É délivre l'ensemble des attestations officielles requises dès confirmation du premier règlement.",
-    reqTabTitle: "Mes Demandes à l'Administration",
+    reqTabTitle: "Mes Demandes à l'école",
     reqInfo:
       "Toutes vos demandes spécifiques (demande d'admission dérogatoire au niveau A1 au Brésil, changement de ville d'accueil en cours d'année, réclamation administrative) se font directement ici via un fil d'échange officiel avec l'école.",
     reqItemTitle: 'Demande N° DEM-2026-0045 : Validation initiale de dossier',
@@ -356,7 +356,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     refPropDoc: 'Pièce justificative requise',
     refValDoc: 'Notification officielle de refus du visa VITEM IV',
     refPropDelay: 'Délai de traitement',
-    refValDelay: "Sous 15 jours ouvrés après examen par l'administration",
+    refValDelay: "Sous 15 jours ouvrés après examen par l'école",
   },
   en: {
     badgePortal: 'Student Portal',
@@ -863,7 +863,7 @@ export const StudentPortalPage: React.FC = () => {
           setPortalEvents(payload.data);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setIsLoadingEvents(false));
   };
 
@@ -886,7 +886,7 @@ export const StudentPortalPage: React.FC = () => {
           loadNotifications();
           window.history.replaceState({}, document.title, `${window.location.pathname}?tab=events`);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [lang]);
 
@@ -943,12 +943,12 @@ export const StudentPortalPage: React.FC = () => {
           prev.map((ev) =>
             ev.id === eventId && ev.participation
               ? {
-                  ...ev,
-                  participation: {
-                    ...ev.participation,
-                    messages: [...ev.participation.messages, payload.data],
-                  },
-                }
+                ...ev,
+                participation: {
+                  ...ev.participation,
+                  messages: [...ev.participation.messages, payload.data],
+                },
+              }
               : ev
           )
         );
@@ -1001,7 +1001,7 @@ export const StudentPortalPage: React.FC = () => {
           setUnreadNotifCount(Number(payload.data.unread_count || 0));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -1031,7 +1031,7 @@ export const StudentPortalPage: React.FC = () => {
             setUnreadNotifCount((c) => Math.max(0, c - 1));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     setIsNotifOpen(false);
     const allowedTabs: TabKey[] = ['overview', 'profile', 'journey', 'payments', 'courses', 'visa', 'events', 'requests', 'refund'];
@@ -1051,7 +1051,7 @@ export const StudentPortalPage: React.FC = () => {
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
         setUnreadNotifCount(0);
       })
-      .catch(() => {});
+      .catch(() => { });
   };
   const [altPaymentModal, setAltPaymentModal] = useState<{
     loading: boolean;
@@ -1123,12 +1123,12 @@ export const StudentPortalPage: React.FC = () => {
         setAltPaymentModal((prev) =>
           prev
             ? {
-                ...prev,
-                loading: false,
-                error:
-                  payload?.message ||
-                  'Impossible de générer la référence de paiement sur la passerelle.',
-              }
+              ...prev,
+              loading: false,
+              error:
+                payload?.message ||
+                'Impossible de générer la référence de paiement sur la passerelle.',
+            }
             : null
         );
       }
@@ -1136,10 +1136,10 @@ export const StudentPortalPage: React.FC = () => {
       setAltPaymentModal((prev) =>
         prev
           ? {
-              ...prev,
-              loading: false,
-              error: 'Impossible de joindre le serveur de paiement.',
-            }
+            ...prev,
+            loading: false,
+            error: 'Impossible de joindre le serveur de paiement.',
+          }
           : null
       );
     }
@@ -1169,8 +1169,8 @@ export const StudentPortalPage: React.FC = () => {
           lang === 'en'
             ? `Payment ${reference} confirmed! Your schedule and certificate have been updated.`
             : lang === 'pt'
-            ? `Pagamento ${reference} confirmado! Seu cronograma e declaração foram atualizados.`
-            : `Paiement ${reference} validé avec succès ! Votre échéancier et votre attestation ont été mis à jour.`,
+              ? `Pagamento ${reference} confirmado! Seu cronograma e declaração foram atualizados.`
+              : `Paiement ${reference} validé avec succès ! Votre échéancier et votre attestation ont été mis à jour.`,
           6000
         );
       } else if (gwStatus === 'under_review') {
@@ -1178,8 +1178,8 @@ export const StudentPortalPage: React.FC = () => {
           lang === 'en'
             ? `Payment ${reference} is under operator review.`
             : lang === 'pt'
-            ? `Pagamento ${reference} em verificação pelo operador.`
-            : `Paiement ${reference} : vérification en cours par l’opérateur.`
+              ? `Pagamento ${reference} em verificação pelo operador.`
+              : `Paiement ${reference} : vérification en cours par l’opérateur.`
         );
       } else if (gwStatus === 'rejected') {
         const reason = payload?.data?.rejection_reason ? ` (${payload.data.rejection_reason})` : '';
@@ -1187,8 +1187,8 @@ export const StudentPortalPage: React.FC = () => {
           lang === 'en'
             ? `Payment ${reference} was not validated${reason}.`
             : lang === 'pt'
-            ? `Pagamento ${reference} não validado${reason}.`
-            : `Paiement ${reference} non validé${reason}.`,
+              ? `Pagamento ${reference} não validado${reason}.`
+              : `Paiement ${reference} non validé${reason}.`,
           7000
         );
       } else {
@@ -1217,8 +1217,8 @@ export const StudentPortalPage: React.FC = () => {
     lang === 'en'
       ? 'Pay by another method'
       : lang === 'pt'
-      ? 'Pagar por outro meio'
-      : 'Payer par autre moyen';
+        ? 'Pagar por outro meio'
+        : 'Payer par autre moyen';
 
   // Mode édition des informations personnelles
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -1276,8 +1276,8 @@ export const StudentPortalPage: React.FC = () => {
           lang === 'en'
             ? 'Your profile has been updated successfully.'
             : lang === 'pt'
-            ? 'Suas informações foram atualizadas com sucesso.'
-            : 'Vos informations ont été mises à jour avec succès.'
+              ? 'Suas informações foram atualizadas com sucesso.'
+              : 'Vos informations ont été mises à jour avec succès.'
         );
       } else {
         toast.error(payload?.message || 'Erreur lors de la mise à jour de vos informations.');
@@ -1312,7 +1312,7 @@ export const StudentPortalPage: React.FC = () => {
           setStudentRequests(payload.data);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   const handleCreateRequest = async (e: React.FormEvent) => {
@@ -1349,8 +1349,8 @@ export const StudentPortalPage: React.FC = () => {
           lang === 'en'
             ? 'Your request has been sent to the administration.'
             : lang === 'pt'
-            ? 'Sua solicitação foi enviada à administração.'
-            : 'Votre demande a bien été transmise à l’administration.'
+              ? 'Sua solicitação foi enviada à administração.'
+              : 'Votre demande a bien été transmise à l’administration.'
         );
       } else {
         toast.error(payload?.message || 'Erreur lors de l’envoi de votre demande.');
@@ -1394,7 +1394,7 @@ export const StudentPortalPage: React.FC = () => {
             localStorage.setItem('student_user', JSON.stringify(payload.data));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     const params = new URLSearchParams(window.location.search);
@@ -1419,8 +1419,8 @@ export const StudentPortalPage: React.FC = () => {
             lang === 'en'
               ? `Payment${amountSuffix} confirmed successfully! Your payment schedule has been updated.`
               : lang === 'pt'
-              ? `Pagamento${amountSuffix} confirmado com sucesso! Seu cronograma financeiro foi atualizado.`
-              : `Paiement${amountSuffix} confirmé avec succès ! Votre échéancier a été mis à jour.`,
+                ? `Pagamento${amountSuffix} confirmado com sucesso! Seu cronograma financeiro foi atualizado.`
+                : `Paiement${amountSuffix} confirmé avec succès ! Votre échéancier a été mis à jour.`,
             6000
           );
           // Recharger immédiatement les données à jour depuis le serveur après validation du paiement
@@ -1454,8 +1454,8 @@ export const StudentPortalPage: React.FC = () => {
                 lang === 'en'
                   ? `Payment ${mmRef} confirmed successfully!`
                   : lang === 'pt'
-                  ? `Pagamento ${mmRef} confirmado com sucesso!`
-                  : `Paiement ${mmRef} validé avec succès ! Votre dossier a été mis à jour.`,
+                    ? `Pagamento ${mmRef} confirmado com sucesso!`
+                    : `Paiement ${mmRef} validé avec succès ! Votre dossier a été mis à jour.`,
                 6000
               );
             } else if (gwStatus === 'under_review') {
@@ -1463,8 +1463,8 @@ export const StudentPortalPage: React.FC = () => {
                 lang === 'en'
                   ? `Payment ${mmRef} is currently under review.`
                   : lang === 'pt'
-                  ? `Pagamento ${mmRef} está em verificação.`
-                  : `Paiement ${mmRef} : vérification en cours par l’opérateur.`
+                    ? `Pagamento ${mmRef} está em verificação.`
+                    : `Paiement ${mmRef} : vérification en cours par l’opérateur.`
               );
             } else if (gwStatus === 'rejected') {
               const reason = payload?.data?.rejection_reason ? ` — ${payload.data.rejection_reason}` : '';
@@ -1472,8 +1472,8 @@ export const StudentPortalPage: React.FC = () => {
                 lang === 'en'
                   ? `Payment ${mmRef} was rejected${reason}`
                   : lang === 'pt'
-                  ? `Pagamento ${mmRef} rejeitado${reason}`
-                  : `Paiement ${mmRef} non validé${reason}`,
+                    ? `Pagamento ${mmRef} rejeitado${reason}`
+                    : `Paiement ${mmRef} non validé${reason}`,
                 7000
               );
             }
@@ -1491,8 +1491,8 @@ export const StudentPortalPage: React.FC = () => {
         lang === 'en'
           ? 'Card payment was cancelled.'
           : lang === 'pt'
-          ? 'O pagamento com cartão foi cancelado.'
-          : 'Le paiement par carte a été annulé.'
+            ? 'O pagamento com cartão foi cancelado.'
+            : 'Le paiement par carte a été annulé.'
       );
       window.history.replaceState({}, document.title, window.location.pathname);
       refreshStudentProfile();
@@ -1501,8 +1501,8 @@ export const StudentPortalPage: React.FC = () => {
         lang === 'en'
           ? 'Payment confirmed! Your enrollment file is now active.'
           : lang === 'pt'
-          ? 'Pagamento confirmado! Seu processo está ativo.'
-          : 'Paiement validé avec succès ! Votre dossier est maintenant actif.',
+            ? 'Pagamento confirmado! Seu processo está ativo.'
+            : 'Paiement validé avec succès ! Votre dossier est maintenant actif.',
         6000
       );
       refreshStudentProfile();
@@ -1528,7 +1528,7 @@ export const StudentPortalPage: React.FC = () => {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [navigate, lang]);
 
   const handleLogout = () => {
@@ -1623,12 +1623,12 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? 'Your 12-hour seat reservation expired without payment. Please select an available course again.'
                     : lang === 'pt'
-                    ? 'Sua reserva de vaga de 12h expirou sem pagamento. Selecione novamente um curso disponível.'
-                    : 'Votre délai de réservation de 12h a expiré sans paiement. Votre place a été libérée.'
+                      ? 'Sua reserva de vaga de 12h expirou sem pagamento. Selecione novamente um curso disponível.'
+                      : 'Votre délai de réservation de 12h a expiré sans paiement. Votre place a été libérée.'
                 );
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       }
     }, 1000);
@@ -1660,7 +1660,7 @@ export const StudentPortalPage: React.FC = () => {
           setSuggestedCourses(Array.isArray(payload.data.suggested_courses) ? payload.data.suggested_courses : []);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (!cancelled) setIsLoadingCourses(false);
       });
@@ -1802,8 +1802,8 @@ export const StudentPortalPage: React.FC = () => {
             lang === 'en'
               ? 'Proof submitted! The school will verify your document before you can proceed to payment.'
               : lang === 'pt'
-              ? 'Comprovante enviado! A escola verificará seu documento antes de liberar o pagamento.'
-              : 'Justificatif envoyé ! L’école va vérifier votre document avant de vous permettre de poursuivre vers le paiement.'
+                ? 'Comprovante enviado! A escola verificará seu documento antes de liberar o pagamento.'
+                : 'Justificatif envoyé ! L’école va vérifier votre document avant de vous permettre de poursuivre vers le paiement.'
           );
           window.setTimeout(() => {
             setValidatedCourseId(null);
@@ -1813,8 +1813,8 @@ export const StudentPortalPage: React.FC = () => {
             lang === 'en'
               ? 'Course validated! Redirecting to payment...'
               : lang === 'pt'
-              ? 'Curso validado! Redirecionando para o pagamento...'
-              : 'Cours validé ! Redirection vers le paiement...'
+                ? 'Curso validado! Redirecionando para o pagamento...'
+                : 'Cours validé ! Redirection vers le paiement...'
           );
           window.setTimeout(() => {
             setValidatedCourseId(null);
@@ -1837,12 +1837,12 @@ export const StudentPortalPage: React.FC = () => {
     latestEnrollment?.study_mode === 'remote_home_country'
       ? pt.modeRemote
       : latestEnrollment?.study_mode === 'visitor_visa_brazil'
-      ? lang === 'en'
-        ? 'In-Person in Brazil (Visitor Visa)'
-        : lang === 'pt'
-        ? 'Presencial no Brasil (Visto de Visitante)'
-        : 'Présentiel au Brésil (Visa Visiteur)'
-      : pt.modeBrazil;
+        ? lang === 'en'
+          ? 'In-Person in Brazil (Visitor Visa)'
+          : lang === 'pt'
+            ? 'Presencial no Brasil (Visto de Visitante)'
+            : 'Présentiel au Brésil (Visa Visiteur)'
+        : pt.modeBrazil;
   const cityName = latestEnrollment?.city_name || 'Brasília';
   const cityState = latestEnrollment?.city_state || 'DF';
   const rhythmLabel =
@@ -1921,10 +1921,10 @@ export const StudentPortalPage: React.FC = () => {
         ? 'full'
         : 'installments'
       : totalPaid > 0
-      ? totalPaid >= totalPrice - 0.5
-        ? 'full'
-        : 'installments'
-      : null;
+        ? totalPaid >= totalPrice - 0.5
+          ? 'full'
+          : 'installments'
+        : null;
 
   const effectivePaymentPlan: 'full' | 'installments' = lockedPlan ?? paymentPlanChoice;
   const levelCodeLabel = latestEnrollment?.level_code || formationTitle;
@@ -1971,15 +1971,15 @@ export const StudentPortalPage: React.FC = () => {
     lang === 'en'
       ? `Pay ${formatMoney(totalPrice)}`
       : lang === 'pt'
-      ? `Pagar ${formatMoney(totalPrice)}`
-      : `Payer ${formatMoney(totalPrice)}`;
+        ? `Pagar ${formatMoney(totalPrice)}`
+        : `Payer ${formatMoney(totalPrice)}`;
 
   const payInst1ActionText =
     lang === 'en'
       ? `Pay ${formatMoney(inst1Amount)}`
       : lang === 'pt'
-      ? `Pagar ${formatMoney(inst1Amount)}`
-      : `Payer ${formatMoney(inst1Amount)}`;
+        ? `Pagar ${formatMoney(inst1Amount)}`
+        : `Payer ${formatMoney(inst1Amount)}`;
 
   return (
     <div className="portal-layout-direct">
@@ -2238,8 +2238,8 @@ export const StudentPortalPage: React.FC = () => {
                       {lang === 'en'
                         ? 'No notifications yet.'
                         : lang === 'pt'
-                        ? 'Nenhuma notificação no momento.'
-                        : 'Aucune notification pour le moment.'}
+                          ? 'Nenhuma notificação no momento.'
+                          : 'Aucune notification pour le moment.'}
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -2248,10 +2248,10 @@ export const StudentPortalPage: React.FC = () => {
                           n.tone === 'success'
                             ? '#059669'
                             : n.tone === 'warning'
-                            ? '#d97706'
-                            : n.tone === 'danger'
-                            ? '#dc2626'
-                            : '#2563eb';
+                              ? '#d97706'
+                              : n.tone === 'danger'
+                                ? '#dc2626'
+                                : '#2563eb';
                         return (
                           <button
                             key={n.id}
@@ -2404,47 +2404,47 @@ export const StudentPortalPage: React.FC = () => {
 
             const nextAction = !hasSelectedCourse
               ? {
-                  label: lang === 'en' ? 'Choose a course' : lang === 'pt' ? 'Escolher um curso' : 'Choisir mon cours',
-                  tab: 'courses' as TabKey,
-                  subtitle:
-                    lang === 'en'
-                      ? 'Select a Portuguese course at a partner university to reserve your seat and unlock payment.'
-                      : lang === 'pt'
+                label: lang === 'en' ? 'Choose a course' : lang === 'pt' ? 'Escolher um curso' : 'Choisir mon cours',
+                tab: 'courses' as TabKey,
+                subtitle:
+                  lang === 'en'
+                    ? 'Select a Portuguese course at a partner university to reserve your seat and unlock payment.'
+                    : lang === 'pt'
                       ? 'Selecione um curso de português em uma universidade parceira para reservar sua vaga.'
                       : 'Sélectionnez un cours de portugais dans une université partenaire pour réserver votre place et débloquer le paiement.',
-                }
+              }
               : !hasPaidAtLeastOne
-              ? {
+                ? {
                   label: lang === 'en' ? 'Proceed to payment' : lang === 'pt' ? 'Ir para pagamento' : 'Procéder au paiement',
                   tab: 'payments' as TabKey,
                   subtitle:
                     lang === 'en'
                       ? 'Your seat is reserved. Complete your payment to unlock course materials and your official enrollment letter.'
                       : lang === 'pt'
-                      ? 'Sua vaga está reservada. Conclua o pagamento para liberar os materiais e sua declaração oficial.'
-                      : 'Votre place est réservée. Finalisez le paiement pour débloquer vos supports de cours et votre attestation officielle.',
+                        ? 'Sua vaga está reservada. Conclua o pagamento para liberar os materiais e sua declaração oficial.'
+                        : 'Votre place est réservée. Finalisez le paiement pour débloquer vos supports de cours et votre attestation officielle.',
                 }
-              : !isFullyPaid
-              ? {
-                  label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
-                  tab: 'courses' as TabKey,
-                  subtitle:
-                    lang === 'en'
-                      ? `Your enrollment is active (${paidInstallmentsCount}/3 installments confirmed). Next installment: #${nextPendingInstallmentNo}.`
-                      : lang === 'pt'
-                      ? `Sua matrícula está ativa (${paidInstallmentsCount}/3 parcelas confirmadas). Próxima parcela: nº ${nextPendingInstallmentNo}.`
-                      : `Votre inscription est active (${paidInstallmentsCount}/3 tranches réglées). Prochaine échéance : Tranche ${nextPendingInstallmentNo}.`,
-                }
-              : {
-                  label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
-                  tab: 'courses' as TabKey,
-                  subtitle:
-                    lang === 'en'
-                      ? 'Your tuition is fully paid. All your course materials and official documents are available.'
-                      : lang === 'pt'
-                      ? 'Sua mensalidade está totalmente quitada. Todos os materiais e documentos estão disponíveis.'
-                      : 'Votre scolarité est intégralement réglée. Tous vos supports de cours et documents officiels sont disponibles.',
-                };
+                : !isFullyPaid
+                  ? {
+                    label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
+                    tab: 'courses' as TabKey,
+                    subtitle:
+                      lang === 'en'
+                        ? `Your enrollment is active (${paidInstallmentsCount}/3 installments confirmed). Next installment: #${nextPendingInstallmentNo}.`
+                        : lang === 'pt'
+                          ? `Sua matrícula está ativa (${paidInstallmentsCount}/3 parcelas confirmadas). Próxima parcela: nº ${nextPendingInstallmentNo}.`
+                          : `Votre inscription est active (${paidInstallmentsCount}/3 tranches réglées). Prochaine échéance : Tranche ${nextPendingInstallmentNo}.`,
+                  }
+                  : {
+                    label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
+                    tab: 'courses' as TabKey,
+                    subtitle:
+                      lang === 'en'
+                        ? 'Your tuition is fully paid. All your course materials and official documents are available.'
+                        : lang === 'pt'
+                          ? 'Sua mensalidade está totalmente quitada. Todos os materiais e documentos estão disponíveis.'
+                          : 'Votre scolarité est intégralement réglée. Tous vos supports de cours et documents officiels sont disponibles.',
+                  };
 
             const adminDocs = user?.official_documents || [];
             const findDoc = (keywords: string[]) =>
@@ -2466,8 +2466,8 @@ export const StudentPortalPage: React.FC = () => {
                     {lang === 'en'
                       ? `Welcome back${firstName ? `, ${firstName}` : ''}`
                       : lang === 'pt'
-                      ? `Olá${firstName ? `, ${firstName}` : ''}`
-                      : `Bonjour${firstName ? `, ${firstName}` : ''}`}
+                        ? `Olá${firstName ? `, ${firstName}` : ''}`
+                        : `Bonjour${firstName ? `, ${firstName}` : ''}`}
                   </h2>
                   <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
                     {nextAction.subtitle}
@@ -2559,8 +2559,8 @@ export const StudentPortalPage: React.FC = () => {
                               {lang === 'en'
                                 ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
                                 : lang === 'pt'
-                                ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
-                                : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
+                                  ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                                  : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
                             </span>
                           </div>
                         )}
@@ -2637,15 +2637,15 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? 'No course selected yet'
                             : lang === 'pt'
-                            ? 'Nenhum curso selecionado ainda'
-                            : 'Aucun cours sélectionné pour le moment'}
+                              ? 'Nenhum curso selecionado ainda'
+                              : 'Aucun cours sélectionné pour le moment'}
                         </h3>
                         <p style={{ margin: '0.3rem 0 0', fontSize: '0.86rem', color: '#64748b' }}>
                           {lang === 'en'
                             ? `Browse available programs at ${displayUniversity} or our other partner universities.`
                             : lang === 'pt'
-                            ? `Explore os programas disponíveis na ${displayUniversity} ou em outras universidades parceiras.`
-                            : `Découvrez les programmes disponibles à ${displayUniversity} ou dans nos autres universités partenaires.`}
+                              ? `Explore os programas disponíveis na ${displayUniversity} ou em outras universidades parceiras.`
+                              : `Découvrez les programmes disponibles à ${displayUniversity} ou dans nos autres universités partenaires.`}
                         </p>
                       </div>
                       <button
@@ -2729,8 +2729,8 @@ export const StudentPortalPage: React.FC = () => {
                       {!hasSelectedCourse
                         ? '—'
                         : balanceDue <= 0
-                        ? lang === 'en' ? 'Paid ✓' : lang === 'pt' ? 'Quitado ✓' : 'Réglé ✓'
-                        : formatMoney(balanceDue)}
+                          ? lang === 'en' ? 'Paid ✓' : lang === 'pt' ? 'Quitado ✓' : 'Réglé ✓'
+                          : formatMoney(balanceDue)}
                     </div>
                     <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
                       {totalPaid > 0
@@ -2892,8 +2892,8 @@ export const StudentPortalPage: React.FC = () => {
                           {hasPaidAtLeastOne && latestEnrollment?.certificate_code
                             ? `QR Code · ${latestEnrollment.certificate_code}`
                             : docAttestation?.issued_at
-                            ? `Délivrée le ${docAttestation.issued_at}`
-                            : pt.doc1Sub}
+                              ? `Délivrée le ${docAttestation.issued_at}`
+                              : pt.doc1Sub}
                         </div>
                       </div>
                       {hasPaidAtLeastOne && latestEnrollment?.certificate_code ? (
@@ -3343,14 +3343,14 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? 'Registration & Student File'
                     : lang === 'pt'
-                    ? 'Inscrição e Abertura do Processo'
-                    : 'Inscription et création du dossier',
+                      ? 'Inscrição e Abertura do Processo'
+                      : 'Inscription et création du dossier',
                 desc:
                   lang === 'en'
                     ? `Account created and academic profile registered (${studyModeLabel} · ${targetUniDisplay}).`
                     : lang === 'pt'
-                    ? `Conta criada e perfil acadêmico registrado (${studyModeLabel} · ${targetUniDisplay}).`
-                    : `Compte créé et dossier enregistré (${studyModeLabel} · ${targetUniDisplay}).`,
+                      ? `Conta criada e perfil acadêmico registrado (${studyModeLabel} · ${targetUniDisplay}).`
+                      : `Compte créé et dossier enregistré (${studyModeLabel} · ${targetUniDisplay}).`,
                 state: 'completed',
                 statusLabel: lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée',
               },
@@ -3360,15 +3360,15 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? 'University Course Selection'
                     : lang === 'pt'
-                    ? 'Escolha do Curso Universitário'
-                    : 'Choix du cours universitaire',
+                      ? 'Escolha do Curso Universitário'
+                      : 'Choix du cours universitaire',
                 desc: s2Done && selectedCourse
                   ? `${selectedCourse.title} — ${selectedCourse.university_name} (${selectedCourse.region}).`
                   : lang === 'en'
-                  ? 'Select a Portuguese course at your partner university or another available Brazilian city to reserve your seat.'
-                  : lang === 'pt'
-                  ? 'Selecione um curso de português na sua universidade parceira ou em outra cidade disponível para reservar sua vaga.'
-                  : 'Sélectionnez un programme de portugais dans votre université partenaire ou une autre ville disponible pour réserver votre place.',
+                    ? 'Select a Portuguese course at your partner university or another available Brazilian city to reserve your seat.'
+                    : lang === 'pt'
+                      ? 'Selecione um curso de português na sua universidade parceira ou em outra cidade disponível para reservar sua vaga.'
+                      : 'Sélectionnez un programme de portugais dans votre université partenaire ou une autre ville disponible pour réserver votre place.',
                 state: s2Done ? 'completed' : 'active',
                 statusLabel: s2Done
                   ? lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée'
@@ -3384,38 +3384,38 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? 'Tuition Payment & Official Enrollment Letter'
                     : lang === 'pt'
-                    ? 'Pagamento e Declaração Oficial de Matrícula'
-                    : 'Règlement et attestation officielle',
+                      ? 'Pagamento e Declaração Oficial de Matrícula'
+                      : 'Règlement et attestation officielle',
                 desc: s3Done
                   ? isFullyPaid
                     ? lang === 'en'
                       ? `Full tuition confirmed (${formatMoney(totalPaid)}). Your official documents and course access are unlocked.`
                       : lang === 'pt'
-                      ? `Mensalidade integral confirmada (${formatMoney(totalPaid)}). Documentos oficiais e acesso ao curso liberados.`
-                      : `Scolarité intégralement réglée (${formatMoney(totalPaid)}). Vos attestations officielles et supports de cours sont débloqués.`
+                        ? `Mensalidade integral confirmada (${formatMoney(totalPaid)}). Documentos oficiais e acesso ao curso liberados.`
+                        : `Scolarité intégralement réglée (${formatMoney(totalPaid)}). Vos attestations officielles et supports de cours sont débloqués.`
                     : lang === 'en'
-                    ? `${paidInstallmentsCount}/3 installments confirmed (${formatMoney(totalPaid)}). Course access and enrollment letter are active.`
-                    : lang === 'pt'
-                    ? `${paidInstallmentsCount}/3 parcelas confirmadas (${formatMoney(totalPaid)}). Acesso ao curso e declaração liberados.`
-                    : `${paidInstallmentsCount}/3 tranches confirmées (${formatMoney(totalPaid)}). Votre accès aux cours et vos attestations sont actifs.`
+                      ? `${paidInstallmentsCount}/3 installments confirmed (${formatMoney(totalPaid)}). Course access and enrollment letter are active.`
+                      : lang === 'pt'
+                        ? `${paidInstallmentsCount}/3 parcelas confirmadas (${formatMoney(totalPaid)}). Acesso ao curso e declaração liberados.`
+                        : `${paidInstallmentsCount}/3 tranches confirmées (${formatMoney(totalPaid)}). Votre accès aux cours et vos attestations sont actifs.`
                   : s2Done
-                  ? lang === 'en'
-                    ? 'Pay in full or in 3 monthly installments by card, bank transfer, or Mobile Money to confirm your seat and generate your official letter.'
-                    : lang === 'pt'
-                    ? 'Pague à vista ou em 3 parcelas por cartão, transferência ou Mobile Money para confirmar sua vaga e emitir sua declaração oficial.'
-                    : 'Réglez comptant ou en 3 tranches (carte, virement ou Mobile Money) pour confirmer votre place et générer votre attestation officielle.'
-                  : lang === 'en'
-                  ? 'Unlocks as soon as you select your university course.'
-                  : lang === 'pt'
-                  ? 'Liberado assim que você selecionar seu curso universitário.'
-                  : 'Débloqué dès que vous aurez sélectionné votre cours universitaire.',
+                    ? lang === 'en'
+                      ? 'Pay in full or in 3 monthly installments by card, bank transfer, or Mobile Money to confirm your seat and generate your official letter.'
+                      : lang === 'pt'
+                        ? 'Pague à vista ou em 3 parcelas por cartão, transferência ou Mobile Money para confirmar sua vaga e emitir sua declaração oficial.'
+                        : 'Réglez comptant ou en 3 tranches (carte, virement ou Mobile Money) pour confirmer votre place et générer votre attestation officielle.'
+                    : lang === 'en'
+                      ? 'Unlocks as soon as you select your university course.'
+                      : lang === 'pt'
+                        ? 'Liberado assim que você selecionar seu curso universitário.'
+                        : 'Débloqué dès que vous aurez sélectionné votre cours universitaire.',
                 meta:
                   s2Done && !s3Done && reservationSecondsLeft !== null && reservationSecondsLeft > 0
                     ? lang === 'en'
                       ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
                       : lang === 'pt'
-                      ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
-                      : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`
+                        ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                        : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`
                     : undefined,
                 state: s3Done ? 'completed' : s2Done ? 'active' : 'pending',
                 statusLabel: s3Done
@@ -3423,13 +3423,13 @@ export const StudentPortalPage: React.FC = () => {
                     ? lang === 'en' ? 'Fully paid' : lang === 'pt' ? 'Quitado' : 'Réglé'
                     : `${paidInstallmentsCount}/3`
                   : s2Done
-                  ? lang === 'en' ? 'Payment due' : lang === 'pt' ? 'Aguardando pagamento' : 'En cours'
-                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+                    ? lang === 'en' ? 'Payment due' : lang === 'pt' ? 'Aguardando pagamento' : 'En cours'
+                    : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
                 actionLabel: s2Done && !s3Done
                   ? lang === 'en' ? 'Proceed to payment' : lang === 'pt' ? 'Ir para pagamento' : 'Procéder au paiement'
                   : s3Done && !isFullyPaid
-                  ? lang === 'en' ? 'Manage installments' : lang === 'pt' ? 'Ver parcelas' : 'Voir mes échéances'
-                  : undefined,
+                    ? lang === 'en' ? 'Manage installments' : lang === 'pt' ? 'Ver parcelas' : 'Voir mes échéances'
+                    : undefined,
                 onAction:
                   (s2Done && !s3Done) || (s3Done && !isFullyPaid)
                     ? () => setActiveTab('payments')
@@ -3441,25 +3441,25 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? 'Classes, Course Materials & Attendance'
                     : lang === 'pt'
-                    ? 'Aulas, Materiais e Frequência'
-                    : 'Début des cours, supports et assiduité',
+                      ? 'Aulas, Materiais e Frequência'
+                      : 'Début des cours, supports et assiduité',
                 desc: s3Done
                   ? lang === 'en'
                     ? `Live attendance: ${attendanceRate}% (${unjustifiedAbsences} unjustified absence(s)). Maximum allowed by the school: 4 hours.`
                     : lang === 'pt'
-                    ? `Frequência atual: ${attendanceRate}% (${unjustifiedAbsences} falta(s) não justificada(s)). Limite máximo definido pela escola: 4 horas.`
-                    : `Assiduité actuelle : ${attendanceRate} % (${unjustifiedAbsences} absence(s) non justifiée(s)). Limite maximale définie par l’école : 4 heures.`
+                      ? `Frequência atual: ${attendanceRate}% (${unjustifiedAbsences} falta(s) não justificada(s)). Limite máximo definido pela escola: 4 horas.`
+                      : `Assiduité actuelle : ${attendanceRate} % (${unjustifiedAbsences} absence(s) non justifiée(s)). Limite maximale définie par l’école : 4 heures.`
                   : lang === 'en'
-                  ? 'Access your PDF/audio materials, live class link, and timetable once your first payment is confirmed.'
-                  : lang === 'pt'
-                  ? 'Acesse seus materiais PDF/áudio, link de aula online e horários assim que o primeiro pagamento for confirmado.'
-                  : 'Accédez à vos supports PDF/audio, votre lien de visioconférence et votre emploi du temps dès validation du premier règlement.',
+                    ? 'Access your PDF/audio materials, live class link, and timetable once your first payment is confirmed.'
+                    : lang === 'pt'
+                      ? 'Acesse seus materiais PDF/áudio, link de aula online e horários assim que o primeiro pagamento for confirmado.'
+                      : 'Accédez à vos supports PDF/audio, votre lien de visioconférence et votre emploi du temps dès validation du premier règlement.',
                 state: s4Done ? 'completed' : s3Done ? 'active' : 'pending',
                 statusLabel: s4Done
                   ? lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée'
                   : s3Done
-                  ? lang === 'en' ? 'In progress' : lang === 'pt' ? 'Em andamento' : 'En cours'
-                  : lang === 'en' ? 'After payment' : lang === 'pt' ? 'Após pagamento' : 'Après paiement',
+                    ? lang === 'en' ? 'In progress' : lang === 'pt' ? 'Em andamento' : 'En cours'
+                    : lang === 'en' ? 'After payment' : lang === 'pt' ? 'Após pagamento' : 'Après paiement',
                 actionLabel: s3Done
                   ? lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar curso' : 'Accéder à mon cours'
                   : undefined,
@@ -3471,26 +3471,26 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? `Exams & ${levelCodeLabel} Validation`
                     : lang === 'pt'
-                    ? `Provas e Validação do ${levelCodeLabel}`
-                    : `Examens et validation du niveau ${levelCodeLabel}`,
+                      ? `Provas e Validação do ${levelCodeLabel}`
+                      : `Examens et validation du niveau ${levelCodeLabel}`,
                 desc:
                   avgScore !== null
                     ? lang === 'en'
                       ? `Current average: ${avgScore.toFixed(2)} / 20. Passing threshold defined by the school: 14 / 20.`
                       : lang === 'pt'
-                      ? `Média atual: ${avgScore.toFixed(2)} / 20. Nota mínima definida pela escola: 14 / 20.`
-                      : `Moyenne actuelle : ${avgScore.toFixed(2)} / 20. Seuil de réussite défini par l’école : 14 / 20.`
+                        ? `Média atual: ${avgScore.toFixed(2)} / 20. Nota mínima definida pela escola: 14 / 20.`
+                        : `Moyenne actuelle : ${avgScore.toFixed(2)} / 20. Seuil de réussite défini par l’école : 14 / 20.`
                     : lang === 'en'
-                    ? 'Regular class assessments. A minimum average of 14/20 defined by the school is required to validate the level.'
-                    : lang === 'pt'
-                    ? 'Avaliações regulares em aula. Média mínima de 14/20 definida pela escola para validar o nível.'
-                    : 'Évaluations régulières en classe. Une moyenne minimale de 14/20 définie par l’école est requise pour valider le niveau.',
+                      ? 'Regular class assessments. A minimum average of 14/20 defined by the school is required to validate the level.'
+                      : lang === 'pt'
+                        ? 'Avaliações regulares em aula. Média mínima de 14/20 definida pela escola para validar o nível.'
+                        : 'Évaluations régulières en classe. Une moyenne minimale de 14/20 définie par l’école est requise pour valider le niveau.',
                 state: s5Done ? 'completed' : s3Done && !s4Done ? 'pending' : 'pending',
                 statusLabel: s5Done
                   ? lang === 'en' ? 'Validated' : lang === 'pt' ? 'Validado' : 'Validée'
                   : avgScore !== null
-                  ? `${avgScore.toFixed(1)} / 20`
-                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+                    ? `${avgScore.toFixed(1)} / 20`
+                    : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
               },
               {
                 num: 6,
@@ -3498,25 +3498,25 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? `Official Certificate, Visa & Progression to ${nextLevelCode}`
                     : lang === 'pt'
-                    ? `Certificado Oficial, Visto e Progressão para ${nextLevelCode}`
-                    : `Certificat officiel, visa et passage vers ${nextLevelCode}`,
+                      ? `Certificado Oficial, Visto e Progressão para ${nextLevelCode}`
+                      : `Certificat officiel, visa et passage vers ${nextLevelCode}`,
                 desc: s6Done
                   ? lang === 'en'
                     ? `Official certificate issued${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Ready for ${nextLevelCode} or university admission.`
                     : lang === 'pt'
-                    ? `Certificado oficial emitido${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Pronto para o ${nextLevelCode} ou ingresso universitário.`
-                    : `Certificat officiel délivré${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Vous pouvez poursuivre vers ${nextLevelCode}.`
+                      ? `Certificado oficial emitido${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Pronto para o ${nextLevelCode} ou ingresso universitário.`
+                      : `Certificat officiel délivré${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Vous pouvez poursuivre vers ${nextLevelCode}.`
                   : lang === 'en'
-                  ? 'Download your consular enrollment documents and, after validating your exams, your official certificate to continue to the next level.'
-                  : lang === 'pt'
-                  ? 'Baixe seus documentos consulares de matrícula e, após aprovação nas provas, seu certificado oficial para avançar ao próximo nível.'
-                  : 'Téléchargez vos attestations consulaires et, après validation des examens, votre certificat officiel pour poursuivre vers le niveau supérieur.',
+                    ? 'Download your consular enrollment documents and, after validating your exams, your official certificate to continue to the next level.'
+                    : lang === 'pt'
+                      ? 'Baixe seus documentos consulares de matrícula e, após aprovação nas provas, seu certificado oficial para avançar ao próximo nível.'
+                      : 'Téléchargez vos attestations consulaires et, après validation des examens, votre certificat officiel pour poursuivre vers le niveau supérieur.',
                 state: s6Done ? 'completed' : hasOfficialDocs || s5Done ? 'active' : 'pending',
                 statusLabel: s6Done
                   ? lang === 'en' ? 'Issued' : lang === 'pt' ? 'Emitido' : 'Délivré'
                   : hasOfficialDocs
-                  ? lang === 'en' ? 'Documents ready' : lang === 'pt' ? 'Documentos prontos' : 'Documents prêts'
-                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+                    ? lang === 'en' ? 'Documents ready' : lang === 'pt' ? 'Documentos prontos' : 'Documents prêts'
+                    : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
                 actionLabel: hasOfficialDocs || s6Done
                   ? lang === 'en' ? 'View documents' : lang === 'pt' ? 'Ver documentos' : 'Voir mes documents'
                   : undefined,
@@ -3728,13 +3728,19 @@ export const StudentPortalPage: React.FC = () => {
                     ? lang === 'en'
                       ? 'Select a program first to view your tuition schedule and unlock payment.'
                       : lang === 'pt'
-                      ? 'Selecione um programa primeiro para ver o plano de pagamento.'
-                      : 'Sélectionnez d’abord un programme pour consulter votre échéancier et régler votre inscription.'
-                    : lang === 'en'
-                    ? 'Complete your service fee and choose how you would like to pay your tuition.'
-                    : lang === 'pt'
-                    ? 'Conclua a taxa de serviço e escolha como deseja pagar sua mensalidade.'
-                    : 'Réglez vos frais de service et choisissez votre mode de paiement pour la scolarité.'}
+                        ? 'Selecione um programa primeiro para ver o plano de pagamento.'
+                        : 'Sélectionnez d’abord un programme pour consulter votre échéancier et régler votre inscription.'
+                    : isFullyPaid && (!serviceFee || serviceFeePaid)
+                      ? lang === 'en'
+                        ? 'All your registration and tuition fees are fully paid. Your receipts are available below.'
+                        : lang === 'pt'
+                          ? 'Todas as suas taxas e mensalidades estão quitadas. Seus recibos estão disponíveis abaixo.'
+                          : 'Tous vos frais de service et de scolarité sont intégralement réglés. Vos reçus sont disponibles ci-dessous.'
+                      : lang === 'en'
+                        ? 'Complete your service fee and choose how you would like to pay your tuition.'
+                        : lang === 'pt'
+                          ? 'Conclua a taxa de serviço e escolha como deseja pagar sua mensalidade.'
+                          : 'Réglez vos frais de service et choisissez votre mode de paiement pour la scolarité.'}
                 </p>
               </div>
 
@@ -3769,15 +3775,15 @@ export const StudentPortalPage: React.FC = () => {
                     {lang === 'en'
                       ? 'Select your course before proceeding to payment'
                       : lang === 'pt'
-                      ? 'Selecione seu curso antes de prosseguir para o pagamento'
-                      : 'Sélectionnez votre cours avant de procéder au paiement'}
+                        ? 'Selecione seu curso antes de prosseguir para o pagamento'
+                        : 'Sélectionnez votre cours avant de procéder au paiement'}
                   </h3>
                   <p style={{ margin: '0 0 1.35rem', fontSize: '0.88rem', color: '#64748b', lineHeight: 1.55 }}>
                     {lang === 'en'
                       ? 'Tuition fees depend on the course and partner university you choose.'
                       : lang === 'pt'
-                      ? 'O valor do curso depende da universidade parceira e do programa escolhido.'
-                      : 'Le tarif dépend du cours et de l’université partenaire que vous choisissez.'}
+                        ? 'O valor do curso depende da universidade parceira e do programa escolhido.'
+                        : 'Le tarif dépend du cours et de l’université partenaire que vous choisissez.'}
                   </p>
                   <button
                     type="button"
@@ -3796,8 +3802,8 @@ export const StudentPortalPage: React.FC = () => {
                     {lang === 'en'
                       ? 'Browse Courses'
                       : lang === 'pt'
-                      ? 'Ver Cursos'
-                      : 'Choisir mon cours'}
+                        ? 'Ver Cursos'
+                        : 'Choisir mon cours'}
                   </button>
                 </div>
               ) : latestEnrollment?.previous_level_approval_status === 'pending' ||
@@ -3827,11 +3833,10 @@ export const StudentPortalPage: React.FC = () => {
                       }}
                     >
                       <i
-                        className={`fa-solid ${
-                          latestEnrollment.previous_level_approval_status === 'rejected'
+                        className={`fa-solid ${latestEnrollment.previous_level_approval_status === 'rejected'
                             ? 'fa-circle-xmark'
                             : 'fa-hourglass-half'
-                        }`}
+                          }`}
                       ></i>
                     </div>
                     <div>
@@ -3840,13 +3845,13 @@ export const StudentPortalPage: React.FC = () => {
                           ? lang === 'en'
                             ? 'Previous level proof not validated'
                             : lang === 'pt'
-                            ? 'Comprovante de nível não validado'
-                            : 'Justificatif de niveau précédent non validé'
+                              ? 'Comprovante de nível não validado'
+                              : 'Justificatif de niveau précédent non validé'
                           : lang === 'en'
-                          ? 'Awaiting school verification'
-                          : lang === 'pt'
-                          ? 'Aguardando validação da escola'
-                          : 'Justificatif en cours de vérification par l’école'}
+                            ? 'Awaiting school verification'
+                            : lang === 'pt'
+                              ? 'Aguardando validação da escola'
+                              : 'Justificatif en cours de vérification par l’école'}
                       </h3>
                       {selectedCourse && (
                         <div style={{ fontSize: '0.83rem', color: '#64748b', marginTop: '2px' }}>
@@ -3859,16 +3864,16 @@ export const StudentPortalPage: React.FC = () => {
                   <p style={{ margin: '0 0 1.15rem', fontSize: '0.88rem', color: '#475569', lineHeight: 1.55 }}>
                     {latestEnrollment.previous_level_approval_status === 'rejected'
                       ? latestEnrollment.previous_level_rejection_reason ||
-                        (lang === 'en'
-                          ? 'Your submitted document could not be validated. Please upload a clear official certificate or select a lower level.'
-                          : lang === 'pt'
+                      (lang === 'en'
+                        ? 'Your submitted document could not be validated. Please upload a clear official certificate or select a lower level.'
+                        : lang === 'pt'
                           ? 'Seu documento não pôde ser validado. Envie um novo comprovante ou escolha outro nível.'
                           : 'Votre justificatif n’a pas pu être validé par l’école. Veuillez soumettre un nouveau document ou choisir un autre niveau.')
                       : lang === 'en'
-                      ? 'The school is reviewing your previous level certificate. As soon as it is approved, you will be notified and payment will unlock automatically.'
-                      : lang === 'pt'
-                      ? 'A escola está analisando seu certificado do nível anterior. Assim que for aprovado, você será notificado e o pagamento será liberado.'
-                      : 'L’école vérifie actuellement votre justificatif de niveau précédent. Dès validation par l’équipe, vous recevrez une notification et vous pourrez poursuivre vers le paiement.'}
+                        ? 'The school is reviewing your previous level certificate. As soon as it is approved, you will be notified and payment will unlock automatically.'
+                        : lang === 'pt'
+                          ? 'A escola está analisando seu certificado do nível anterior. Assim que for aprovado, você será notificado e o pagamento será liberado.'
+                          : 'L’école vérifie actuellement votre justificatif de niveau précédent. Dès validation par l’équipe, vous recevrez une notification et vous pourrez poursuivre vers le paiement.'}
                   </p>
 
                   <button
@@ -3920,8 +3925,8 @@ export const StudentPortalPage: React.FC = () => {
                         lang === 'en'
                           ? `Pay ${formatMoney(inst2Amount)}`
                           : lang === 'pt'
-                          ? `Pagar ${formatMoney(inst2Amount)}`
-                          : `Payer ${formatMoney(inst2Amount)}`,
+                            ? `Pagar ${formatMoney(inst2Amount)}`
+                            : `Payer ${formatMoney(inst2Amount)}`,
                     },
                     {
                       key: 'inst3',
@@ -3934,14 +3939,14 @@ export const StudentPortalPage: React.FC = () => {
                         lang === 'en'
                           ? `Final balance for ${formationTitle}.`
                           : lang === 'pt'
-                          ? `Saldo final do curso ${formationTitle}.`
-                          : `Solde final de la formation ${formationTitle}.`,
+                            ? `Saldo final do curso ${formationTitle}.`
+                            : `Solde final de la formation ${formationTitle}.`,
                       actionLabel:
                         lang === 'en'
                           ? `Pay ${formatMoney(inst3Amount)}`
                           : lang === 'pt'
-                          ? `Pagar ${formatMoney(inst3Amount)}`
-                          : `Payer ${formatMoney(inst3Amount)}`,
+                            ? `Pagar ${formatMoney(inst3Amount)}`
+                            : `Payer ${formatMoney(inst3Amount)}`,
                     },
                   ];
 
@@ -3971,8 +3976,8 @@ export const StudentPortalPage: React.FC = () => {
                                 {lang === 'en'
                                   ? '1. Service & Registration Fees'
                                   : lang === 'pt'
-                                  ? '1. Taxa de Serviço e Matrícula'
-                                  : '1. Frais de service et d’inscription'}
+                                    ? '1. Taxa de Serviço e Matrícula'
+                                    : '1. Frais de service et d’inscription'}
                               </h3>
                               <span
                                 style={{
@@ -3996,10 +4001,10 @@ export const StudentPortalPage: React.FC = () => {
                               {serviceFeePaid && serviceFeePaidAt
                                 ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglé le'} ${serviceFeePaidAt} — ${lang === 'en' ? 'Platform access, admission file & consular support.' : lang === 'pt' ? 'Acesso à plataforma, matrícula e suporte consular.' : 'Accès plateforme, ouverture du dossier et démarches administratives.'}`
                                 : lang === 'en'
-                                ? 'Covers platform access, official registration file creation, and administrative procedures (one-time fee).'
-                                : lang === 'pt'
-                                ? 'Cobre o acesso à plataforma, abertura do processo oficial e trâmites administrativos (pagamento único).'
-                                : 'Inclut l’accès plateforme, l’ouverture officielle du dossier d’inscription et les démarches administratives (règlement unique).'}
+                                  ? 'Covers platform access, official registration file creation, and administrative procedures (one-time fee).'
+                                  : lang === 'pt'
+                                    ? 'Cobre o acesso à plataforma, abertura do processo oficial e trâmites administrativos (pagamento único).'
+                                    : 'Inclut l’accès plateforme, l’ouverture officielle du dossier d’inscription et les démarches administratives (règlement unique).'}
                             </p>
 
                             <div
@@ -4027,8 +4032,8 @@ export const StudentPortalPage: React.FC = () => {
                                         lang === 'en'
                                           ? `Service Fees — ${formationTitle}`
                                           : lang === 'pt'
-                                          ? `Taxa de Serviço — ${formationTitle}`
-                                          : `Frais de Service & Démarches — ${formationTitle}`,
+                                            ? `Taxa de Serviço — ${formationTitle}`
+                                            : `Frais de Service & Démarches — ${formationTitle}`,
                                         currencyCode,
                                         'service_fee'
                                       )
@@ -4055,8 +4060,8 @@ export const StudentPortalPage: React.FC = () => {
                                         lang === 'en'
                                           ? `Service Fees — ${formationTitle}`
                                           : lang === 'pt'
-                                          ? `Taxa de Serviço — ${formationTitle}`
-                                          : `Frais de Service & Démarches — ${formationTitle}`,
+                                            ? `Taxa de Serviço — ${formationTitle}`
+                                            : `Frais de Service & Démarches — ${formationTitle}`,
                                         currencyCode,
                                         'service_fee'
                                       )
@@ -4076,10 +4081,10 @@ export const StudentPortalPage: React.FC = () => {
                                     {isProcessingStripe
                                       ? pt.stripeLoading
                                       : lang === 'en'
-                                      ? `Pay ${formatMoney(serviceFee)}`
-                                      : lang === 'pt'
-                                      ? `Pagar ${formatMoney(serviceFee)}`
-                                      : `Payer ${formatMoney(serviceFee)}`}
+                                        ? `Pay ${formatMoney(serviceFee)}`
+                                        : lang === 'pt'
+                                          ? `Pagar ${formatMoney(serviceFee)}`
+                                          : `Payer ${formatMoney(serviceFee)}`}
                                   </button>
                                 </div>
                               )}
@@ -4100,8 +4105,8 @@ export const StudentPortalPage: React.FC = () => {
                             {lang === 'en'
                               ? '2. Tuition Fees'
                               : lang === 'pt'
-                              ? '2. Mensalidades / Ensino'
-                              : '2. Frais de scolarité'}
+                                ? '2. Mensalidades / Ensino'
+                                : '2. Frais de scolarité'}
                           </h3>
                           <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: '#64748b' }}>
                             {pt.payModeLabel}
@@ -4260,12 +4265,12 @@ export const StudentPortalPage: React.FC = () => {
                                     {isProcessingStripe
                                       ? pt.stripeLoading
                                       : hasPaidAtLeastOne
-                                      ? lang === 'en'
-                                        ? `Pay ${formatMoney(remainingAmount)}`
-                                        : lang === 'pt'
-                                        ? `Pagar ${formatMoney(remainingAmount)}`
-                                        : `Payer ${formatMoney(remainingAmount)}`
-                                      : payFullActionText}
+                                        ? lang === 'en'
+                                          ? `Pay ${formatMoney(remainingAmount)}`
+                                          : lang === 'pt'
+                                            ? `Pagar ${formatMoney(remainingAmount)}`
+                                            : `Payer ${formatMoney(remainingAmount)}`
+                                        : payFullActionText}
                                   </button>
                                 </div>
                               )}
@@ -4296,19 +4301,19 @@ export const StudentPortalPage: React.FC = () => {
                                             inst.status === 'paid'
                                               ? '#059669'
                                               : inst.canPay
-                                              ? '#0056d2'
-                                              : '#94a3b8',
+                                                ? '#0056d2'
+                                                : '#94a3b8',
                                         }}
                                       >
                                         {inst.status === 'paid'
                                           ? lang === 'en'
                                             ? '✓ Paid'
                                             : lang === 'pt'
-                                            ? '✓ Pago'
-                                            : '✓ Payée'
+                                              ? '✓ Pago'
+                                              : '✓ Payée'
                                           : inst.canPay
-                                          ? pt.inst1Badge
-                                          : pt.j5Tag}
+                                            ? pt.inst1Badge
+                                            : pt.j5Tag}
                                       </span>
                                     </div>
                                     <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
@@ -4372,8 +4377,9 @@ export const StudentPortalPage: React.FC = () => {
                           )}
                         </section>
 
-                        {/* Suivi des paiements Mobile Money en cours */}
-                        {latestEnrollment?.pending_mobile_money_payments &&
+                        {/* Suivi des paiements Mobile Money en cours (masqué si tout est déjà intégralement soldé) */}
+                        {!(isFullyPaid && (!serviceFee || serviceFeePaid)) &&
+                          latestEnrollment?.pending_mobile_money_payments &&
                           latestEnrollment.pending_mobile_money_payments.length > 0 && (
                             <section
                               style={{
@@ -4387,8 +4393,8 @@ export const StudentPortalPage: React.FC = () => {
                                 {lang === 'en'
                                   ? 'Pending Mobile Money Transactions (Moov / Mixx)'
                                   : lang === 'pt'
-                                  ? 'Pagamentos Mobile Money em acompanhamento'
-                                  : 'Suivi de vos paiements Mobile Money (Moov / Mixx)'}
+                                    ? 'Pagamentos Mobile Money em acompanhamento'
+                                    : 'Suivi de vos paiements Mobile Money (Moov / Mixx)'}
                               </h4>
                               <div>
                                 {latestEnrollment.pending_mobile_money_payments.map((mp, idx) => {
@@ -4416,8 +4422,8 @@ export const StudentPortalPage: React.FC = () => {
                                             {isRejected
                                               ? lang === 'en' ? 'Not validated' : lang === 'pt' ? 'Não validado' : 'Non validé'
                                               : isUnderReview
-                                              ? lang === 'en' ? 'Under review' : lang === 'pt' ? 'Em verificação' : 'Vérification en cours'
-                                              : lang === 'en' ? 'Pending' : lang === 'pt' ? 'Pendente' : 'En attente'}
+                                                ? lang === 'en' ? 'Under review' : lang === 'pt' ? 'Em verificação' : 'Vérification en cours'
+                                                : lang === 'en' ? 'Pending' : lang === 'pt' ? 'Pendente' : 'En attente'}
                                           </span>
                                           <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
                                             {Math.round(mp.amount).toLocaleString('fr-FR')} FCFA
@@ -4499,17 +4505,16 @@ export const StudentPortalPage: React.FC = () => {
                                   ? lang === 'en'
                                     ? 'Service & Registration Fees'
                                     : lang === 'pt'
-                                    ? 'Taxa de Serviço & Matrícula'
-                                    : 'Frais de Service & Démarches'
-                                  : `${formationTitle} — ${
-                                      confirmedPaymentsList.length === 1 && p.amount >= totalPrice - 0.5
-                                        ? lang === 'en'
-                                          ? 'Full Tuition'
-                                          : lang === 'pt'
-                                          ? 'Mensalidade Integral'
-                                          : 'Scolarité Complète'
-                                        : `${lang === 'en' ? 'Installment' : lang === 'pt' ? 'Parcela' : 'Tranche'} ${tuitionIdx}`
-                                    }`;
+                                      ? 'Taxa de Serviço & Matrícula'
+                                      : 'Frais de Service & Démarches'
+                                  : `${formationTitle} — ${confirmedPaymentsList.length === 1 && p.amount >= totalPrice - 0.5
+                                    ? lang === 'en'
+                                      ? 'Full Tuition'
+                                      : lang === 'pt'
+                                        ? 'Mensalidade Integral'
+                                        : 'Scolarité Complète'
+                                    : `${lang === 'en' ? 'Installment' : lang === 'pt' ? 'Parcela' : 'Tranche'} ${tuitionIdx}`
+                                  }`;
 
                                 return (
                                   <div
@@ -4585,11 +4590,13 @@ export const StudentPortalPage: React.FC = () => {
                           </section>
                         )}
 
-                        {/* Note virement bancaire directement sur le fond */}
-                        <div style={{ fontSize: '0.82rem', color: '#64748b', lineHeight: 1.55, padding: '0 0.25rem' }}>
-                          <strong style={{ color: '#334155', display: 'block', marginBottom: '0.2rem' }}>{pt.wireTitle}</strong>
-                          {pt.wireDesc}
-                        </div>
+                        {/* Note virement bancaire directement sur le fond (masquée si tout est déjà soldé) */}
+                        {!(isFullyPaid && (!serviceFee || serviceFeePaid)) && (
+                          <div style={{ fontSize: '0.82rem', color: '#64748b', lineHeight: 1.55, padding: '0 0.25rem' }}>
+                            <strong style={{ color: '#334155', display: 'block', marginBottom: '0.2rem' }}>{pt.wireTitle}</strong>
+                            {pt.wireDesc}
+                          </div>
+                        )}
                       </div>
 
                       {/* COLONNE DROITE : Récapitulatif du programme façon Coursera Checkout */}
@@ -4666,8 +4673,8 @@ export const StudentPortalPage: React.FC = () => {
                                   {lang === 'en'
                                     ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
                                     : lang === 'pt'
-                                    ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
-                                    : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
+                                      ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                                      : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
                                 </span>
                               </div>
                             )}
@@ -4717,7 +4724,7 @@ export const StudentPortalPage: React.FC = () => {
                                 <span>
                                   {formatMoney(
                                     (serviceFeePaid ? 0 : serviceFee) +
-                                      (isFullyPaid ? 0 : remainingAmount > 0 ? remainingAmount : totalPrice)
+                                    (isFullyPaid ? 0 : remainingAmount > 0 ? remainingAmount : totalPrice)
                                   )}
                                 </span>
                               </div>
@@ -4766,13 +4773,13 @@ export const StudentPortalPage: React.FC = () => {
                     ? lang === 'en'
                       ? 'Your program is reserved. Proceed to payment to unlock your course materials.'
                       : lang === 'pt'
-                      ? 'Seu programa está reservado. Prossiga para o pagamento para liberar os materiais.'
-                      : 'Votre programme est réservé. Passez au paiement pour débloquer vos supports de cours.'
+                        ? 'Seu programa está reservado. Prossiga para o pagamento para liberar os materiais.'
+                        : 'Votre programme est réservé. Passez au paiement pour débloquer vos supports de cours.'
                     : lang === 'en'
-                    ? 'Choose a Portuguese program at your university or another Brazilian partner university to unlock payment.'
-                    : lang === 'pt'
-                    ? 'Escolha um programa de português na sua universidade ou em outra universidade parceira para liberar o pagamento.'
-                    : 'Choisissez un programme de portugais dans votre université ou dans une autre université partenaire pour débloquer le paiement.'}
+                      ? 'Choose a Portuguese program at your university or another Brazilian partner university to unlock payment.'
+                      : lang === 'pt'
+                        ? 'Escolha um programa de português na sua universidade ou em outra universidade parceira para liberar o pagamento.'
+                        : 'Choisissez un programme de portugais dans votre université ou dans une autre université partenaire pour débloquer le paiement.'}
                 </p>
 
                 {/* Barre de résumé uniquement quand un cours est déjà sélectionné */}
@@ -4801,14 +4808,14 @@ export const StudentPortalPage: React.FC = () => {
                             latestEnrollment?.previous_level_approval_status === 'rejected'
                               ? '#fef2f2'
                               : latestEnrollment?.previous_level_approval_status === 'pending'
-                              ? '#fffbeb'
-                              : '#ecfdf5',
+                                ? '#fffbeb'
+                                : '#ecfdf5',
                           color:
                             latestEnrollment?.previous_level_approval_status === 'rejected'
                               ? '#dc2626'
                               : latestEnrollment?.previous_level_approval_status === 'pending'
-                              ? '#b45309'
-                              : '#059669',
+                                ? '#b45309'
+                                : '#059669',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -4817,13 +4824,12 @@ export const StudentPortalPage: React.FC = () => {
                         }}
                       >
                         <i
-                          className={`fa-solid ${
-                            latestEnrollment?.previous_level_approval_status === 'rejected'
+                          className={`fa-solid ${latestEnrollment?.previous_level_approval_status === 'rejected'
                               ? 'fa-circle-xmark'
                               : latestEnrollment?.previous_level_approval_status === 'pending'
-                              ? 'fa-hourglass-half'
-                              : 'fa-circle-check'
-                          }`}
+                                ? 'fa-hourglass-half'
+                                : 'fa-circle-check'
+                            }`}
                         ></i>
                       </div>
                       <div>
@@ -4839,8 +4845,8 @@ export const StudentPortalPage: React.FC = () => {
                             {lang === 'en'
                               ? 'Pending verification of your previous level certificate by the school.'
                               : lang === 'pt'
-                              ? 'Aguardando verificação do seu comprovante de nível pela escola.'
-                              : 'En attente de validation de votre justificatif de niveau précédent par l’école.'}
+                                ? 'Aguardando verificação do seu comprovante de nível pela escola.'
+                                : 'En attente de validation de votre justificatif de niveau précédent par l’école.'}
                           </div>
                         )}
                         {latestEnrollment?.previous_level_approval_status === 'rejected' && (
@@ -5096,11 +5102,10 @@ export const StudentPortalPage: React.FC = () => {
                                     ? lang === 'en'
                                       ? 'Full'
                                       : lang === 'pt'
-                                      ? 'Esgotado'
-                                      : 'Complet'
-                                    : `${course.remaining_seats} ${
-                                        lang === 'en' ? 'seats' : lang === 'pt' ? 'vagas' : 'places'
-                                      }`}
+                                        ? 'Esgotado'
+                                        : 'Complet'
+                                    : `${course.remaining_seats} ${lang === 'en' ? 'seats' : lang === 'pt' ? 'vagas' : 'places'
+                                    }`}
                                 </span>
                               )}
                             </div>
@@ -5123,13 +5128,13 @@ export const StudentPortalPage: React.FC = () => {
                                   ? lang === 'en'
                                     ? `Level ${reqPrev} validated ✓`
                                     : lang === 'pt'
-                                    ? `Nível ${reqPrev} validado ✓`
-                                    : `Niveau ${reqPrev} validé ✓`
+                                      ? `Nível ${reqPrev} validado ✓`
+                                      : `Niveau ${reqPrev} validé ✓`
                                   : lang === 'en'
-                                  ? `Prerequisite: ${reqPrev} proof required`
-                                  : lang === 'pt'
-                                  ? `Pré-requisito: comprovante ${reqPrev} obrigatório`
-                                  : `Prérequis : justificatif ${reqPrev} obligatoire`}
+                                    ? `Prerequisite: ${reqPrev} proof required`
+                                    : lang === 'pt'
+                                      ? `Pré-requisito: comprovante ${reqPrev} obrigatório`
+                                      : `Prérequis : justificatif ${reqPrev} obligatoire`}
                               </div>
                             );
                           })()}
@@ -5165,8 +5170,8 @@ export const StudentPortalPage: React.FC = () => {
                                 validatedCourseId === course.id || isPicked
                                   ? '#059669'
                                   : isFull
-                                  ? '#cbd5e1'
-                                  : '#0056d2',
+                                    ? '#cbd5e1'
+                                    : '#0056d2',
                               color: '#ffffff',
                               opacity: selectingCourseId !== null && selectingCourseId !== course.id ? 0.5 : 1,
                               cursor:
@@ -5225,8 +5230,8 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? `Courses at ${targetUniFullName || 'Your University'}`
                             : lang === 'pt'
-                            ? `Cursos na ${targetUniFullName || 'Sua Universidade'}`
-                            : `Cours à ${targetUniFullName || 'votre université'}`}
+                              ? `Cursos na ${targetUniFullName || 'Sua Universidade'}`
+                              : `Cours à ${targetUniFullName || 'votre université'}`}
                         </h3>
                       </div>
 
@@ -5240,8 +5245,8 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? 'No course is currently available at this university. Browse our other partner universities below.'
                             : lang === 'pt'
-                            ? 'Nenhum curso disponível nesta universidade no momento. Veja nossas outras universidades parceiras abaixo.'
-                            : 'Aucun cours spécifique n’est disponible dans cette université pour le moment. Découvrez nos autres universités partenaires ci-dessous.'}
+                              ? 'Nenhum curso disponível nesta universidade no momento. Veja nossas outras universidades parceiras abaixo.'
+                              : 'Aucun cours spécifique n’est disponible dans cette université pour le moment. Découvrez nos autres universités partenaires ci-dessous.'}
                         </p>
                       ) : (
                         <div
@@ -5273,8 +5278,8 @@ export const StudentPortalPage: React.FC = () => {
                             {lang === 'en'
                               ? 'Explore Other Partner Universities'
                               : lang === 'pt'
-                              ? 'Explorar Outras Universidades Parceiras'
-                              : 'Autres universités partenaires'}
+                                ? 'Explorar Outras Universidades Parceiras'
+                                : 'Autres universités partenaires'}
                           </h3>
                         </div>
 
@@ -5410,8 +5415,8 @@ export const StudentPortalPage: React.FC = () => {
                                   {lang === 'en'
                                     ? filteredSuggestions.length > 1 ? 'courses' : 'course'
                                     : lang === 'pt'
-                                    ? filteredSuggestions.length > 1 ? 'cursos' : 'curso'
-                                    : 'cours'}
+                                      ? filteredSuggestions.length > 1 ? 'cursos' : 'curso'
+                                      : 'cours'}
                                 </span>
                               </div>
 
@@ -5420,8 +5425,8 @@ export const StudentPortalPage: React.FC = () => {
                                   {lang === 'en'
                                     ? 'No course matches these filters.'
                                     : lang === 'pt'
-                                    ? 'Nenhum curso corresponde a estes filtros.'
-                                    : 'Aucun cours ne correspond à ces filtres.'}
+                                      ? 'Nenhum curso corresponde a estes filtros.'
+                                      : 'Aucun cours ne correspond à ces filtres.'}
                                 </p>
                               ) : (
                                 <div
@@ -5477,8 +5482,8 @@ export const StudentPortalPage: React.FC = () => {
                         {lang === 'en'
                           ? 'Leave your current course?'
                           : lang === 'pt'
-                          ? 'Deixar o seu curso atual?'
-                          : 'Abandonner votre cours actuel ?'}
+                            ? 'Deixar o seu curso atual?'
+                            : 'Abandonner votre cours actuel ?'}
                       </h3>
                       <button
                         type="button"
@@ -5503,8 +5508,8 @@ export const StudentPortalPage: React.FC = () => {
                       {lang === 'en'
                         ? 'You cannot take two courses at the same time. Choosing this new program will replace your current course.'
                         : lang === 'pt'
-                        ? 'Você não pode fazer dois cursos ao mesmo tempo. Ao escolher este novo curso, você deixará o curso atual.'
-                        : 'Vous ne pouvez pas suivre deux cours en même temps. Si vous choisissez ce nouveau programme, vous abandonnez votre cours actuel.'}
+                          ? 'Você não pode fazer dois cursos ao mesmo tempo. Ao escolher este novo curso, você deixará o curso atual.'
+                          : 'Vous ne pouvez pas suivre deux cours en même temps. Si vous choisissez ce nouveau programme, vous abandonnez votre cours actuel.'}
                     </p>
 
                     <div
@@ -5538,8 +5543,8 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? 'A payment is already active on your current course. Confirm only if you truly wish to leave it for the new course.'
                             : lang === 'pt'
-                            ? 'Já existe um pagamento ativo no seu curso atual. Confirme apenas se deseja realmente deixá-lo.'
-                            : 'Un paiement est déjà actif sur votre cours actuel. Confirmez uniquement si vous décidez de le laisser pour suivre le nouveau cours.'}
+                              ? 'Já existe um pagamento ativo no seu curso atual. Confirme apenas se deseja realmente deixá-lo.'
+                              : 'Un paiement est déjà actif sur votre cours actuel. Confirmez uniquement si vous décidez de le laisser pour suivre le nouveau cours.'}
                         </div>
                       )}
                     </div>
@@ -5583,8 +5588,8 @@ export const StudentPortalPage: React.FC = () => {
                         {lang === 'en'
                           ? 'Leave & choose this course'
                           : lang === 'pt'
-                          ? 'Deixar e escolher este curso'
-                          : 'Abandonner l’ancien et continuer'}
+                            ? 'Deixar e escolher este curso'
+                            : 'Abandonner l’ancien et continuer'}
                       </button>
                     </div>
                   </div>
@@ -5629,15 +5634,15 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? `Proof of Level ${proofModalCourse.requiredPrevLevel} Required`
                             : lang === 'pt'
-                            ? `Comprovante do Nível ${proofModalCourse.requiredPrevLevel} Obrigatório`
-                            : `Preuve de validation du niveau ${proofModalCourse.requiredPrevLevel} requise`}
+                              ? `Comprovante do Nível ${proofModalCourse.requiredPrevLevel} Obrigatório`
+                              : `Preuve de validation du niveau ${proofModalCourse.requiredPrevLevel} requise`}
                         </h3>
                         <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: '#64748b', lineHeight: 1.5 }}>
                           {lang === 'en'
                             ? `To enroll in "${proofModalCourse.title}" (${proofModalCourse.level_code}), you must upload your official ${proofModalCourse.requiredPrevLevel} certificate or diploma.`
                             : lang === 'pt'
-                            ? `Para escolher "${proofModalCourse.title}" (${proofModalCourse.level_code}), é obrigatório enviar o certificado oficial do nível ${proofModalCourse.requiredPrevLevel}.`
-                            : `Pour vous inscrire à « ${proofModalCourse.title} » (${proofModalCourse.level_code}), vous devez obligatoirement fournir une preuve officielle de validation du niveau ${proofModalCourse.requiredPrevLevel} (attestation ou diplôme).`}
+                              ? `Para escolher "${proofModalCourse.title}" (${proofModalCourse.level_code}), é obrigatório enviar o certificado oficial do nível ${proofModalCourse.requiredPrevLevel}.`
+                              : `Pour vous inscrire à « ${proofModalCourse.title} » (${proofModalCourse.level_code}), vous devez obligatoirement fournir une preuve officielle de validation du niveau ${proofModalCourse.requiredPrevLevel} (attestation ou diplôme).`}
                         </p>
                       </div>
                       <button
@@ -5684,8 +5689,8 @@ export const StudentPortalPage: React.FC = () => {
                           {lang === 'en'
                             ? 'A previous certificate is already on file.'
                             : lang === 'pt'
-                            ? 'Um comprovante já está registrado no seu processo.'
-                            : 'Un justificatif est déjà enregistré sur votre dossier.'}
+                              ? 'Um comprovante já está registrado no seu processo.'
+                              : 'Un justificatif est déjà enregistré sur votre dossier.'}
                         </span>
                         <a
                           href={latestEnrollment.previous_level_certificate_url}
@@ -5724,10 +5729,10 @@ export const StudentPortalPage: React.FC = () => {
                         {proofFile
                           ? proofFile.name
                           : lang === 'en'
-                          ? `Upload your ${proofModalCourse.requiredPrevLevel} certificate (PDF, JPG, PNG)`
-                          : lang === 'pt'
-                          ? `Enviar certificado do nível ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`
-                          : `Téléverser votre attestation ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`}
+                            ? `Upload your ${proofModalCourse.requiredPrevLevel} certificate (PDF, JPG, PNG)`
+                            : lang === 'pt'
+                              ? `Enviar certificado do nível ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`
+                              : `Téléverser votre attestation ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`}
                       </div>
                       <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.2rem' }}>
                         {lang === 'en' ? 'Maximum size: 10 MB' : lang === 'pt' ? 'Tamanho máximo: 10 MB' : 'Taille maximale : 10 Mo'}
@@ -5793,8 +5798,8 @@ export const StudentPortalPage: React.FC = () => {
                             {lang === 'en'
                               ? 'Confirm & Select Course'
                               : lang === 'pt'
-                              ? 'Enviar e Selecionar Curso'
-                              : 'Valider et choisir ce cours'}
+                                ? 'Enviar e Selecionar Curso'
+                                : 'Valider et choisir ce cours'}
                           </span>
                         )}
                       </button>
@@ -5899,8 +5904,8 @@ export const StudentPortalPage: React.FC = () => {
                   lang === 'en'
                     ? `Verified QR Code · Ref: ${latestEnrollment.certificate_code}`
                     : lang === 'pt'
-                    ? `QR Code Verificado · Ref: ${latestEnrollment.certificate_code}`
-                    : `Sécurisée par QR Code · Réf : ${latestEnrollment.certificate_code}`,
+                      ? `QR Code Verificado · Ref: ${latestEnrollment.certificate_code}`
+                      : `Sécurisée par QR Code · Réf : ${latestEnrollment.certificate_code}`,
                 onClick: handleOpenSecureCertificate,
                 buttonLabel: `${pt.download} (PDF)`,
               });
@@ -6021,13 +6026,13 @@ export const StudentPortalPage: React.FC = () => {
                           ? lang === 'en'
                             ? 'Select your course to start your consular file'
                             : lang === 'pt'
-                            ? 'Selecione seu curso para iniciar o processo consular'
-                            : 'Sélectionnez votre cours pour lancer votre dossier consulaire'
+                              ? 'Selecione seu curso para iniciar o processo consular'
+                              : 'Sélectionnez votre cours pour lancer votre dossier consulaire'
                           : lang === 'en'
-                          ? 'Complete your first payment to unlock official documents'
-                          : lang === 'pt'
-                          ? 'Conclua o primeiro pagamento para liberar os documentos oficiais'
-                          : 'Finalisez votre premier règlement pour débloquer vos attestations officielles'}
+                            ? 'Complete your first payment to unlock official documents'
+                            : lang === 'pt'
+                              ? 'Conclua o primeiro pagamento para liberar os documentos oficiais'
+                              : 'Finalisez votre premier règlement pour débloquer vos attestations officielles'}
                       </div>
                       <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
                         {readyCount} / {rows.length}{' '}
@@ -6229,15 +6234,15 @@ export const StudentPortalPage: React.FC = () => {
                     {lang === 'en'
                       ? 'Events & Official Invitations'
                       : lang === 'pt'
-                      ? 'Eventos & Convites Oficiais'
-                      : 'Événements & Invitations'}
+                        ? 'Eventos & Convites Oficiais'
+                        : 'Événements & Invitations'}
                   </h2>
                   <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
                     {lang === 'en'
                       ? 'Explore upcoming online and in-person events organized by the school and manage your invitations.'
                       : lang === 'pt'
-                      ? 'Explore os próximos eventos online e presenciais organizados pela escola e gerencie seus convites.'
-                      : 'Découvrez les prochains événements en ligne et en présentiel organisés par l’école et suivez vos invitations.'}
+                        ? 'Explore os próximos eventos online e presenciais organizados pela escola e gerencie seus convites.'
+                        : 'Découvrez les prochains événements en ligne et en présentiel organisés par l’école et suivez vos invitations.'}
                   </p>
                 </div>
 
@@ -6268,18 +6273,18 @@ export const StudentPortalPage: React.FC = () => {
                           ? lang === 'en'
                             ? 'Invitation with discussion'
                             : lang === 'pt'
-                            ? 'Convite com discussão'
-                            : 'Invitation avec échange'
+                              ? 'Convite com discussão'
+                              : 'Invitation avec échange'
                           : lang === 'en'
-                          ? 'Invitation via direct payment'
-                          : lang === 'pt'
-                          ? 'Convite por pagamento direto'
-                          : 'Invitation par paiement direct'
+                            ? 'Invitation via direct payment'
+                            : lang === 'pt'
+                              ? 'Convite por pagamento direto'
+                              : 'Invitation par paiement direct'
                         : lang === 'en'
-                        ? 'Open access · No invitation required'
-                        : lang === 'pt'
-                        ? 'Acesso livre · Sem convite'
-                        : 'Accès libre · Sans invitation';
+                          ? 'Open access · No invitation required'
+                          : lang === 'pt'
+                            ? 'Acesso livre · Sem convite'
+                            : 'Accès libre · Sans invitation';
 
                       return (
                         <article
@@ -6672,8 +6677,8 @@ export const StudentPortalPage: React.FC = () => {
                                 {requestingEventId === ev.id
                                   ? '...'
                                   : ev.requires_invitation
-                                  ? lang === 'en' ? 'Request to participate' : lang === 'pt' ? 'Solicitar participação' : 'Demander à participer'
-                                  : lang === 'en' ? 'Confirm participation' : lang === 'pt' ? 'Confirmar participação' : 'Confirmer ma participation'}
+                                    ? lang === 'en' ? 'Request to participate' : lang === 'pt' ? 'Solicitar participação' : 'Demander à participer'
+                                    : lang === 'en' ? 'Confirm participation' : lang === 'pt' ? 'Confirmar participação' : 'Confirmer ma participation'}
                               </button>
                             )}
                           </div>
@@ -6687,37 +6692,37 @@ export const StudentPortalPage: React.FC = () => {
                                   ? lang === 'en'
                                     ? 'Your participation is confirmed. Keep this date in your calendar and use the access details below.'
                                     : lang === 'pt'
-                                    ? 'Sua participação está confirmada. Guarde esta data e utilize os detalhes de acesso abaixo.'
-                                    : 'Votre participation est bien confirmée. Notez la date et utilisez les informations d’accès ci-dessous le jour de l’événement.'
+                                      ? 'Sua participação está confirmada. Guarde esta data e utilize os detalhes de acesso abaixo.'
+                                      : 'Votre participation est bien confirmée. Notez la date et utilisez les informations d’accès ci-dessous le jour de l’événement.'
                                   : part.status === 'pending'
-                                  ? lang === 'en'
-                                    ? 'Your participation request has been sent to the school. You will be notified as soon as it is reviewed.'
-                                    : lang === 'pt'
-                                    ? 'Sua solicitação foi enviada à escola. Você será notificado assim que for analisada.'
-                                    : 'Votre demande de participation a bien été transmise à l’école. Vous recevrez une notification dès qu’elle sera traitée.'
-                                  : part.status === 'accepted'
-                                  ? lang === 'en'
-                                    ? 'Your request was accepted. Use the chat below to discuss your invitation details before payment.'
-                                    : lang === 'pt'
-                                    ? 'Sua solicitação foi aceita. Use o chat abaixo para combinar os detalhes antes do pagamento.'
-                                    : 'Votre demande a été acceptée. Échangez ci-dessous avec l’école sur les modalités de votre invitation.'
-                                  : part.status === 'payment_sent'
-                                  ? lang === 'en'
-                                    ? 'Your payment link is ready. Complete the payment to receive your official invitation document.'
-                                    : lang === 'pt'
-                                    ? 'Seu link de pagamento está pronto. Conclua o pagamento para receber o convite oficial.'
-                                    : 'Votre lien de paiement est prêt. Finalisez le règlement pour recevoir votre fiche d’invitation officielle.'
-                                  : part.status === 'paid'
-                                  ? lang === 'en'
-                                    ? 'Payment confirmed! The school is preparing your official invitation document.'
-                                    : lang === 'pt'
-                                    ? 'Pagamento confirmado! A escola está preparando seu documento oficial de convite.'
-                                    : 'Paiement confirmé ! L’école prépare actuellement votre document d’invitation officiel.'
-                                  : lang === 'en'
-                                  ? 'Your official invitation document is ready to download below.'
-                                  : lang === 'pt'
-                                  ? 'Seu documento oficial de convite está pronto para download abaixo.'
-                                  : 'Votre document officiel d’invitation est prêt au téléchargement ci-dessous.'}
+                                    ? lang === 'en'
+                                      ? 'Your participation request has been sent to the school. You will be notified as soon as it is reviewed.'
+                                      : lang === 'pt'
+                                        ? 'Sua solicitação foi enviada à escola. Você será notificado assim que for analisada.'
+                                        : 'Votre demande de participation a bien été transmise à l’école. Vous recevrez une notification dès qu’elle sera traitée.'
+                                    : part.status === 'accepted'
+                                      ? lang === 'en'
+                                        ? 'Your request was accepted. Use the chat below to discuss your invitation details before payment.'
+                                        : lang === 'pt'
+                                          ? 'Sua solicitação foi aceita. Use o chat abaixo para combinar os detalhes antes do pagamento.'
+                                          : 'Votre demande a été acceptée. Échangez ci-dessous avec l’école sur les modalités de votre invitation.'
+                                      : part.status === 'payment_sent'
+                                        ? lang === 'en'
+                                          ? 'Your payment link is ready. Complete the payment to receive your official invitation document.'
+                                          : lang === 'pt'
+                                            ? 'Seu link de pagamento está pronto. Conclua o pagamento para receber o convite oficial.'
+                                            : 'Votre lien de paiement est prêt. Finalisez le règlement pour recevoir votre fiche d’invitation officielle.'
+                                        : part.status === 'paid'
+                                          ? lang === 'en'
+                                            ? 'Payment confirmed! The school is preparing your official invitation document.'
+                                            : lang === 'pt'
+                                              ? 'Pagamento confirmado! A escola está preparando seu documento oficial de convite.'
+                                              : 'Paiement confirmé ! L’école prépare actuellement votre document d’invitation officiel.'
+                                          : lang === 'en'
+                                            ? 'Your official invitation document is ready to download below.'
+                                            : lang === 'pt'
+                                              ? 'Seu documento oficial de convite está pronto para download abaixo.'
+                                              : 'Votre document officiel d’invitation est prêt au téléchargement ci-dessous.'}
                               </div>
 
                               {/* Lien visio direct si confirmé */}
@@ -6815,8 +6820,8 @@ export const StudentPortalPage: React.FC = () => {
                                         {lang === 'en'
                                           ? 'Send a message to discuss the invitation details with the school.'
                                           : lang === 'pt'
-                                          ? 'Envie uma mensagem para combinar os detalhes do convite com a escola.'
-                                          : 'Envoyez un message ci-dessous pour discuter des modalités de votre invitation avec l’école.'}
+                                            ? 'Envie uma mensagem para combinar os detalhes do convite com a escola.'
+                                            : 'Envoyez un message ci-dessous pour discuter des modalités de votre invitation avec l’école.'}
                                       </div>
                                     ) : (
                                       part.messages.map((m) => (
@@ -6909,8 +6914,8 @@ export const StudentPortalPage: React.FC = () => {
                   {lang === 'en'
                     ? 'Submit a New Request to Administration'
                     : lang === 'pt'
-                    ? 'Enviar uma Nova Solicitação à Administração'
-                    : 'Envoyer une nouvelle demande à l’administration'}
+                      ? 'Enviar uma Nova Solicitação à Administração'
+                      : 'Envoyer une nouvelle demande à l’administration'}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem' }}>
@@ -7003,10 +7008,10 @@ export const StudentPortalPage: React.FC = () => {
                       {reqFile
                         ? reqFile.name
                         : lang === 'en'
-                        ? 'Attach a supporting document (PDF, JPG, PNG)'
-                        : lang === 'pt'
-                        ? 'Anexar documento (PDF, JPG, PNG)'
-                        : 'Joindre un document justificatif (PDF, JPG, PNG)'}
+                          ? 'Attach a supporting document (PDF, JPG, PNG)'
+                          : lang === 'pt'
+                            ? 'Anexar documento (PDF, JPG, PNG)'
+                            : 'Joindre un document justificatif (PDF, JPG, PNG)'}
                     </span>
                     <input
                       type="file"
@@ -7030,15 +7035,15 @@ export const StudentPortalPage: React.FC = () => {
                 </div>
               </form>
 
-              {/* Liste des demandes envoyées et retours de l'administration */}
+              {/* Liste des demandes envoyées et retours de l'école */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                 {studentRequests.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b', fontSize: '0.86rem', border: '1px dashed #cbd5e1', borderRadius: '12px' }}>
                     {lang === 'en'
                       ? 'You have not submitted any requests yet.'
                       : lang === 'pt'
-                      ? 'Você ainda não enviou nenhuma solicitação.'
-                      : 'Vous n’avez pas encore envoyé de demande à l’administration.'}
+                        ? 'Você ainda não enviou nenhuma solicitação.'
+                        : 'Vous n’avez pas encore envoyé de demande à l’administration.'}
                   </div>
                 ) : (
                   studentRequests.map((req) => {
@@ -7118,7 +7123,7 @@ export const StudentPortalPage: React.FC = () => {
                           </div>
                         )}
 
-                        {/* Retour / Réponse de l'administration */}
+                        {/* Retour / Réponse de l'école */}
                         {(req.decision_note || req.admin_attachment_url) && (
                           <div
                             style={{
@@ -7286,8 +7291,8 @@ export const StudentPortalPage: React.FC = () => {
                 {lang === 'en'
                   ? 'Generating your unique payment reference...'
                   : lang === 'pt'
-                  ? 'Gerando sua referência única de pagamento...'
-                  : 'Génération de votre référence unique de paiement...'}
+                    ? 'Gerando sua referência única de pagamento...'
+                    : 'Génération de votre référence unique de paiement...'}
               </div>
             ) : altPaymentModal.error ? (
               <div
@@ -7327,8 +7332,8 @@ export const StudentPortalPage: React.FC = () => {
                     {lang === 'en'
                       ? 'Unique Payment Reference (Moov / Mixx)'
                       : lang === 'pt'
-                      ? 'Referência Única de Pagamento (Moov / Mixx)'
-                      : 'Référence unique de paiement (Moov / Mixx)'}
+                        ? 'Referência Única de Pagamento (Moov / Mixx)'
+                        : 'Référence unique de paiement (Moov / Mixx)'}
                   </div>
                   <div
                     style={{
@@ -7358,8 +7363,8 @@ export const StudentPortalPage: React.FC = () => {
                             lang === 'en'
                               ? 'Code copied!'
                               : lang === 'pt'
-                              ? 'Código copiado!'
-                              : 'Code copié !'
+                                ? 'Código copiado!'
+                                : 'Code copié !'
                           );
                         }
                       }}
