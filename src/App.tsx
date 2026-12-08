@@ -20,6 +20,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { StudentPortalPage } from './pages/StudentPortalPage';
 import { AboutPage } from './pages/AboutPage';
+import { EventsPage } from './pages/EventsPage';
 import { VerifyCertificatePage } from './pages/VerifyCertificatePage';
 
 export function HomePage() {
@@ -103,6 +104,7 @@ export function App() {
             <Route path="/portail" element={<StudentPortalPage />} />
             <Route path="/espace-etudiant" element={<StudentPortalPage />} />
             <Route path="/a-propos" element={<AboutPage />} />
+            <Route path="/evenements" element={<EventsPage />} />
             <Route path="/verifier-attestation" element={<VerifyCertificatePage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>

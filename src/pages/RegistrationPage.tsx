@@ -46,10 +46,10 @@ interface CityOption {
 const defaultUniversityOptions: PartnerOption[] = [
   { sigle: 'UnB', name: 'Universidade de Brasília', city: 'Brasília' },
   { sigle: 'USP', name: 'Universidade de São Paulo', city: 'São Paulo' },
-  { sigle: 'UNICAMP', name: 'Univ. Estadual de Campinas', city: 'Campinas' },
-  { sigle: 'UFRJ', name: 'Univ. Federal do Rio de Janeiro', city: 'Rio de Janeiro' },
-  { sigle: 'UFMG', name: 'Univ. Federal de Minas Gerais', city: 'Belo Horizonte' },
-  { sigle: 'UFRGS', name: 'Univ. Federal do Rio Grande do Sul', city: 'Porto Alegre' },
+  { sigle: 'UNICAMP', name: 'Universidade Estadual de Campinas', city: 'Campinas' },
+  { sigle: 'UFRJ', name: 'Universidade Federal do Rio de Janeiro', city: 'Rio de Janeiro' },
+  { sigle: 'UFMG', name: 'Universidade Federal de Minas Gerais', city: 'Belo Horizonte' },
+  { sigle: 'UFRGS', name: 'Universidade Federal do Rio Grande do Sul', city: 'Porto Alegre' },
 ];
 
 const defaultLevelOptions: LevelOption[] = [
@@ -631,7 +631,7 @@ export const RegistrationPage: React.FC = () => {
                       <option value="">{t.auth.chooseLater}</option>
                       {universities.map((uni) => (
                         <option key={uni.sigle} value={uni.sigle}>
-                          {uni.sigle} — {uni.name} ({uni.city})
+                          {uni.name} ({uni.city})
                         </option>
                       ))}
                       <option value="Autre faculté">{t.auth.otherUni}</option>

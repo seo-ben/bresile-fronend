@@ -16,6 +16,8 @@ export const API_BASE_URL: string = (
 
 export const API_ENDPOINTS = {
   academicUniversities: `${API_BASE_URL}/api/v1/academic/universities`,
+  universityCourses: `${API_BASE_URL}/api/v1/academic/university-courses`,
+  selectCourse: `${API_BASE_URL}/api/v1/enrollments/select-course`,
   academicLevels: `${API_BASE_URL}/api/v1/academic/levels`,
   academicCities: `${API_BASE_URL}/api/v1/academic/cities`,
   enrollmentSteps: `${API_BASE_URL}/api/v1/academic/enrollment-steps`,
@@ -32,6 +34,14 @@ export const API_ENDPOINTS = {
   whatsappLead: `${API_BASE_URL}/api/v1/leads/whatsapp`,
   siteSettings: `${API_BASE_URL}/api/v1/site/settings`,
   studentRequests: `${API_BASE_URL}/api/v1/student-requests`,
+  notifications: `${API_BASE_URL}/api/v1/notifications`,
+  notificationMarkRead: (id: number) => `${API_BASE_URL}/api/v1/notifications/${id}/read`,
+  notificationsReadAll: `${API_BASE_URL}/api/v1/notifications/read-all`,
+  events: `${API_BASE_URL}/api/v1/events`,
+  myEvents: `${API_BASE_URL}/api/v1/my-events`,
+  eventParticipate: (id: number) => `${API_BASE_URL}/api/v1/events/${id}/participate`,
+  eventMessages: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/messages`,
+  eventVerifyPayment: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/verify-payment`,
   cmsContent: (key: string) => `${API_BASE_URL}/api/v1/academic/cms/${encodeURIComponent(key)}`,
   verifyCertificate: (code: string) => `${API_BASE_URL}/api/v1/certificates/verify/${encodeURIComponent(code)}`,
 } as const;

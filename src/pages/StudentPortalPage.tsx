@@ -15,6 +15,7 @@ type TabKey =
   | 'payments'
   | 'courses'
   | 'visa'
+  | 'events'
   | 'requests'
   | 'refund';
 
@@ -35,6 +36,67 @@ interface EnrollmentInfo {
   is_fully_paid?: boolean;
   currency?: string;
   target_university?: string;
+  target_university_name?: string | null;
+  has_selected_course?: boolean;
+  previous_level_certificate_url?: string | null;
+  previous_level_approval_status?: 'none' | 'pending' | 'approved' | 'rejected';
+  previous_level_rejection_reason?: string | null;
+  course_reservation_expires_at?: string | null;
+  reservation_remaining_seconds?: number | null;
+  selected_course?: {
+    id: number;
+    title: string;
+    cover_image_url?: string | null;
+    description?: string;
+    university_sigle: string;
+    university_name: string;
+    region: string;
+    duration_label?: string;
+    start_date?: string | null;
+    max_seats?: number | null;
+    pedagogical_unlocked?: boolean;
+    meeting_url?: string | null;
+    room_label?: string | null;
+    schedule_days?: string | null;
+    schedule_sessions?: Array<{
+      day: string;
+      time: string;
+      shift?: string;
+      location?: string;
+    }>;
+    materials_count?: number;
+    materials?: Array<{
+      id: number;
+      title: string;
+      type: string;
+      url: string;
+    }>;
+    price: number;
+    currency: string;
+  } | null;
+  attendance?: {
+    rate_percent: number;
+    total_absences: number;
+    unjustified_absences: number;
+    recent_absences?: Array<{
+      id: number;
+      date?: string | null;
+      minutes: number;
+      is_justified: boolean;
+      note?: string | null;
+    }>;
+  };
+  grades?: {
+    average_score: number | null;
+    exams_count: number;
+    results?: Array<{
+      id: number;
+      exam_title: string;
+      score: number;
+      comment?: string | null;
+      date?: string | null;
+    }>;
+  };
   city_name: string;
   city_state: string;
   status: string;
@@ -269,12 +331,12 @@ const portalI18n: Record<Language, Record<string, string>> = {
     coursesTabTitle: 'Suivi Pédagogique, Assiduité & Examens',
     attCaption: "Compteur d'Assiduité",
     attVal: "0h d'absence",
-    attSub: "Limite autorisée par l'admin : 4h max",
+    attSub: "Limite autorisée par l'école : 4h max",
     avgCaption: 'Moyenne Générale',
     avgSub: 'Seuil de réussite fixé à 14/20',
     campusCaption: 'Campus / Ville',
     coursesWarning:
-      "Règle d'état d'échec pour absence : L'étudiant est informé dès le départ que le dépassement de la limite d'absence (4 heures) entraîne automatiquement le passage en état d'échec, conformément au règlement pédagogique défini par l'administrateur.",
+      "Règle d'état d'échec pour absence : L'étudiant est informé dès le départ que le dépassement de la limite d'absence (4 heures) entraîne automatiquement le passage en état d'échec, conformément au règlement pédagogique défini par l'école.",
     visaTabTitle: 'Dossier Consulaire Visa VITEM IV & Pièces Délivrées',
     visaInfo:
       "Pour votre demande de Visa d'études (VITEM IV) auprès de la section consulaire de l'Ambassade du Brésil, l'école Brasil·É délivre l'ensemble des attestations officielles requises dès confirmation du premier règlement.",
@@ -654,7 +716,7 @@ export const StudentPortalPage: React.FC = () => {
   const [user, setUser] = useState<StudentUser | null>(null);
   const [adminOfferPrice, setAdminOfferPrice] = useState<{ total: number; currency: string } | null>(null);
   const [activeTab, setActiveTabState] = useState<TabKey>(() => {
-    const validTabs: TabKey[] = ['overview', 'profile', 'journey', 'payments', 'courses', 'visa', 'requests', 'refund'];
+    const validTabs: TabKey[] = ['overview', 'profile', 'journey', 'payments', 'courses', 'visa', 'events', 'requests', 'refund'];
     if (typeof window !== 'undefined') {
       const urlTab = new URLSearchParams(window.location.search).get('tab') as TabKey | null;
       if (urlTab && validTabs.includes(urlTab)) return urlTab;
@@ -681,6 +743,316 @@ export const StudentPortalPage: React.FC = () => {
   const [paymentPlanChoice, setPaymentPlanChoice] = useState<'full' | 'installments'>('installments');
   const [isProcessingStripe, setIsProcessingStripe] = useState(false);
   const [verifyingMmRef, setVerifyingMmRef] = useState<string | null>(null);
+  const [universityCourses, setUniversityCourses] = useState<Array<{
+    id: number;
+    title: string;
+    cover_image_url?: string | null;
+    description: string;
+    region: string;
+    duration_label: string;
+    start_date?: string | null;
+    max_seats?: number | null;
+    remaining_seats?: number | null;
+    price: number;
+    currency: string;
+    level_code?: string | null;
+    university_sigle: string;
+    university_name: string;
+  }>>([]);
+  const [suggestedCourses, setSuggestedCourses] = useState<Array<{
+    id: number;
+    title: string;
+    cover_image_url?: string | null;
+    description: string;
+    region: string;
+    duration_label: string;
+    start_date?: string | null;
+    max_seats?: number | null;
+    remaining_seats?: number | null;
+    price: number;
+    currency: string;
+    level_code?: string | null;
+    university_sigle: string;
+    university_name: string;
+  }>>([]);
+  const [isLoadingCourses, setIsLoadingCourses] = useState(false);
+  const [selectingCourseId, setSelectingCourseId] = useState<number | null>(null);
+  const [validatedCourseId, setValidatedCourseId] = useState<number | null>(null);
+  const [proofModalCourse, setProofModalCourse] = useState<{
+    id: number;
+    title: string;
+    university_name: string;
+    level_code?: string | null;
+    requiredPrevLevel: string;
+    confirmSwitch?: boolean;
+  } | null>(null);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [switchModalCourse, setSwitchModalCourse] = useState<{
+    id: number;
+    title: string;
+    university_name: string;
+    level_code?: string | null;
+  } | null>(null);
+  const [filterUni, setFilterUni] = useState('');
+  const [filterRegion, setFilterRegion] = useState('');
+  const [filterLevel, setFilterLevel] = useState('');
+  const [notifications, setNotifications] = useState<Array<{
+    id: number;
+    type: string;
+    title: string;
+    body: string;
+    action_tab: string;
+    icon: string;
+    tone: string;
+    is_read: boolean;
+    created_at?: string | null;
+  }>>([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+
+  // Événements & Invitations
+  const [portalEvents, setPortalEvents] = useState<Array<{
+    id: number;
+    title: string;
+    description: string;
+    event_type: 'online' | 'in_person';
+    starts_at?: string | null;
+    location?: string | null;
+    meeting_url?: string | null;
+    cover_image_url?: string | null;
+    requires_invitation: boolean;
+    invitation_price?: number | null;
+    currency?: string;
+    allow_exchange: boolean;
+    participation?: {
+      id: number;
+      status: string;
+      user_note?: string | null;
+      payment_link?: string | null;
+      payment_reference?: string | null;
+      paid_at?: string | null;
+      invitation_document_url?: string | null;
+      invitation_sent_at?: string | null;
+      admin_note?: string | null;
+      can_chat: boolean;
+      messages: Array<{
+        id: number;
+        sender_role: 'student' | 'admin';
+        message: string;
+        created_at?: string | null;
+      }>;
+    } | null;
+  }>>([]);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [requestingEventId, setRequestingEventId] = useState<number | null>(null);
+  const [activeEventDetailId, setActiveEventDetailId] = useState<number | null>(null);
+  const [eventMessageDrafts, setEventMessageDrafts] = useState<Record<number, string>>({});
+  const [sendingMsgParticipationId, setSendingMsgParticipationId] = useState<number | null>(null);
+  const [verifyingEventPayId, setVerifyingEventPayId] = useState<number | null>(null);
+
+  const loadPortalEvents = () => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    setIsLoadingEvents(true);
+    fetch(`${API_ENDPOINTS.myEvents}?lang=${lang}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (Array.isArray(payload?.data)) {
+          setPortalEvents(payload.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingEvents(false));
+  };
+
+  useEffect(() => {
+    loadPortalEvents();
+    const params = new URLSearchParams(window.location.search);
+    const evPayId = params.get('event_pay_id');
+    const token = localStorage.getItem('student_token');
+    if (evPayId && token) {
+      fetch(API_ENDPOINTS.eventVerifyPayment(Number(evPayId)), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      })
+        .then((r) => r.json())
+        .then((p) => {
+          if (p?.data?.gateway_status === 'paid') {
+            toast.success(p?.message || 'Paiement confirmé !');
+          }
+          loadPortalEvents();
+          loadNotifications();
+          window.history.replaceState({}, document.title, `${window.location.pathname}?tab=events`);
+        })
+        .catch(() => {});
+    }
+  }, [lang]);
+
+  const handleRequestEvent = async (eventId: number) => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    setRequestingEventId(eventId);
+    try {
+      const res = await fetch(`${API_ENDPOINTS.eventParticipate(eventId)}?lang=${lang}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const payload = await res.json();
+      if (res.ok && payload?.data) {
+        setPortalEvents((prev) => prev.map((ev) => (ev.id === eventId ? payload.data : ev)));
+        setActiveEventDetailId(eventId);
+        toast.success(payload?.message || 'Demande envoyée !');
+        loadNotifications();
+      } else {
+        toast.error(payload?.message || 'Erreur lors de la demande.');
+      }
+    } catch {
+      toast.error('Impossible de contacter le serveur.');
+    } finally {
+      setRequestingEventId(null);
+    }
+  };
+
+  const handleSendEventMsg = async (participationId: number, eventId: number) => {
+    const text = (eventMessageDrafts[participationId] || '').trim();
+    const token = localStorage.getItem('student_token');
+    if (!text || !token) return;
+
+    setSendingMsgParticipationId(participationId);
+    try {
+      const res = await fetch(API_ENDPOINTS.eventMessages(participationId), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ message: text }),
+      });
+      const payload = await res.json();
+      if (res.ok && payload?.data) {
+        setEventMessageDrafts((prev) => ({ ...prev, [participationId]: '' }));
+        setPortalEvents((prev) =>
+          prev.map((ev) =>
+            ev.id === eventId && ev.participation
+              ? {
+                  ...ev,
+                  participation: {
+                    ...ev.participation,
+                    messages: [...ev.participation.messages, payload.data],
+                  },
+                }
+              : ev
+          )
+        );
+      } else {
+        toast.error(payload?.message || 'Impossible d’envoyer le message.');
+      }
+    } catch {
+      toast.error('Impossible de contacter le serveur.');
+    } finally {
+      setSendingMsgParticipationId(null);
+    }
+  };
+
+  const handleVerifyEventPay = async (participationId: number) => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    setVerifyingEventPayId(participationId);
+    try {
+      const res = await fetch(API_ENDPOINTS.eventVerifyPayment(participationId), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      const payload = await res.json();
+      if (payload?.data?.gateway_status === 'paid') {
+        toast.success(payload?.message || 'Paiement confirmé !');
+      } else if (payload?.data?.gateway_status === 'rejected') {
+        toast.error(payload?.data?.rejection_reason || 'Paiement non validé.');
+      } else {
+        toast.info(payload?.message || 'Paiement en attente de validation.');
+      }
+      loadPortalEvents();
+      loadNotifications();
+    } catch {
+      toast.error('Impossible de vérifier le paiement.');
+    } finally {
+      setVerifyingEventPayId(null);
+    }
+  };
+
+  const loadNotifications = () => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    fetch(`${API_ENDPOINTS.notifications}?lang=${lang}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.data) {
+          setNotifications(Array.isArray(payload.data.notifications) ? payload.data.notifications : []);
+          setUnreadNotifCount(Number(payload.data.unread_count || 0));
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    const onFocus = () => loadNotifications();
+    window.addEventListener('focus', onFocus);
+    const pollId = window.setInterval(loadNotifications, 60000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(pollId);
+    };
+  }, [lang]);
+
+  const handleOpenNotification = (notif: { id: number; action_tab: string; is_read: boolean }) => {
+    const token = localStorage.getItem('student_token');
+    if (!notif.is_read && token) {
+      fetch(API_ENDPOINTS.notificationMarkRead(notif.id), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload) => {
+          setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n)));
+          if (payload?.data?.unread_count !== undefined) {
+            setUnreadNotifCount(Number(payload.data.unread_count));
+          } else {
+            setUnreadNotifCount((c) => Math.max(0, c - 1));
+          }
+        })
+        .catch(() => {});
+    }
+    setIsNotifOpen(false);
+    const allowedTabs: TabKey[] = ['overview', 'profile', 'journey', 'payments', 'courses', 'visa', 'events', 'requests', 'refund'];
+    if (allowedTabs.includes(notif.action_tab as TabKey)) {
+      setActiveTab(notif.action_tab as TabKey);
+    }
+  };
+
+  const handleMarkAllRead = () => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    fetch(API_ENDPOINTS.notificationsReadAll, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    })
+      .then(() => {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+        setUnreadNotifCount(0);
+      })
+      .catch(() => {});
+  };
   const [altPaymentModal, setAltPaymentModal] = useState<{
     loading: boolean;
     error?: string | null;
@@ -898,6 +1270,7 @@ export const StudentPortalPage: React.FC = () => {
       if (res.ok && payload?.data) {
         setUser(payload.data);
         localStorage.setItem('student_user', JSON.stringify(payload.data));
+        loadNotifications();
         setIsEditingProfile(false);
         toast.success(
           lang === 'en'
@@ -1214,7 +1587,252 @@ export const StudentPortalPage: React.FC = () => {
       ? user.enrollments[user.enrollments.length - 1]
       : null;
 
-  const formationTitle = latestEnrollment?.level_name || pt.defaultLevel;
+  const selectedCourse = latestEnrollment?.selected_course || null;
+  const hasSelectedCourse = Boolean(latestEnrollment?.has_selected_course || selectedCourse);
+  const [reservationSecondsLeft, setReservationSecondsLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    const expiresAtStr = latestEnrollment?.course_reservation_expires_at;
+    if (!expiresAtStr || !hasSelectedCourse) {
+      setReservationSecondsLeft(null);
+      return;
+    }
+
+    const computeRemaining = () => {
+      const diffMs = new Date(expiresAtStr).getTime() - Date.now();
+      return Math.max(0, Math.floor(diffMs / 1000));
+    };
+
+    setReservationSecondsLeft(computeRemaining());
+    const interval = window.setInterval(() => {
+      const left = computeRemaining();
+      setReservationSecondsLeft(left);
+      if (left <= 0) {
+        window.clearInterval(interval);
+        const token = localStorage.getItem('student_token');
+        if (token) {
+          fetch(`${API_ENDPOINTS.me}?lang=${lang}`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((p) => {
+              if (p?.data) {
+                setUser(p.data);
+                localStorage.setItem('student_user', JSON.stringify(p.data));
+                toast.info(
+                  lang === 'en'
+                    ? 'Your 12-hour seat reservation expired without payment. Please select an available course again.'
+                    : lang === 'pt'
+                    ? 'Sua reserva de vaga de 12h expirou sem pagamento. Selecione novamente um curso disponível.'
+                    : 'Votre délai de réservation de 12h a expiré sans paiement. Votre place a été libérée.'
+                );
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [latestEnrollment?.course_reservation_expires_at, hasSelectedCourse, lang]);
+
+  const formatCountdown = (totalSeconds: number) => {
+    const hrs = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const uniParam = latestEnrollment?.target_university || '';
+    const cityParam = latestEnrollment?.city_name || '';
+    setIsLoadingCourses(true);
+    fetch(
+      `${API_ENDPOINTS.universityCourses}?university=${encodeURIComponent(uniParam)}&city=${encodeURIComponent(cityParam)}&lang=${lang}`,
+      { headers: { Accept: 'application/json' } }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!cancelled && payload?.data) {
+          setUniversityCourses(Array.isArray(payload.data.university_courses) ? payload.data.university_courses : []);
+          setSuggestedCourses(Array.isArray(payload.data.suggested_courses) ? payload.data.suggested_courses : []);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoadingCourses(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, latestEnrollment?.target_university, latestEnrollment?.city_name, lang]);
+
+  const getRequiredPreviousLevel = (levelCode?: string | null): string | null => {
+    const code = (levelCode || '').trim().toUpperCase();
+    const map: Record<string, string> = {
+      A2: 'A1',
+      B1: 'A2',
+      B2: 'B1',
+      C1: 'B2',
+      CELPE: 'B1',
+    };
+    return map[code] || null;
+  };
+
+  const hasInternalLevelValidated = (requiredPrevLevel: string): boolean => {
+    const ranks: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, CELPE: 6 };
+    const reqRank = ranks[requiredPrevLevel] || 1;
+    const allEnrollments = user?.enrollments || [];
+    return allEnrollments.some((enr) => {
+      const code = (enr.level_code || '').trim().toUpperCase();
+      const validated = Boolean(enr.certificate_code) || enr.status === 'completed';
+      return validated && (ranks[code] || 0) >= reqRank;
+    });
+  };
+
+  const proceedAfterSwitchCheck = (
+    course: {
+      id: number;
+      title: string;
+      university_name: string;
+      level_code?: string | null;
+    },
+    confirmSwitch: boolean
+  ) => {
+    const reqPrev = getRequiredPreviousLevel(course.level_code);
+    if (reqPrev && !hasInternalLevelValidated(reqPrev)) {
+      setProofFile(null);
+      setProofModalCourse({
+        id: course.id,
+        title: course.title,
+        university_name: course.university_name,
+        level_code: course.level_code,
+        requiredPrevLevel: reqPrev,
+        confirmSwitch,
+      });
+      return;
+    }
+    handleSelectCourse(course.id, null, confirmSwitch);
+  };
+
+  const handleRequestSelectCourse = (course: {
+    id: number;
+    title: string;
+    university_name: string;
+    level_code?: string | null;
+  }) => {
+    // Si l'étudiant a déjà un cours (payé ou non payé), lui demander s'il décide d'abandonner l'ancien
+    if (selectedCourse && selectedCourse.id !== course.id) {
+      setSwitchModalCourse(course);
+      return;
+    }
+    proceedAfterSwitchCheck(course, false);
+  };
+
+  const handleSelectCourse = async (
+    courseId: number,
+    certificateFile?: File | null,
+    confirmSwitch = false
+  ) => {
+    const token = localStorage.getItem('student_token');
+    if (!token) {
+      toast.error('Veuillez vous reconnecter pour sélectionner un cours.');
+      return;
+    }
+
+    setSelectingCourseId(courseId);
+    setValidatedCourseId(null);
+    try {
+      let fetchInit: RequestInit;
+      if (certificateFile) {
+        const formData = new FormData();
+        formData.append('course_id', String(courseId));
+        if (latestEnrollment?.id) {
+          formData.append('enrollment_id', String(latestEnrollment.id));
+        }
+        if (confirmSwitch) {
+          formData.append('confirm_switch', '1');
+        }
+        formData.append('previous_level_certificate', certificateFile);
+        fetchInit = {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        };
+      } else {
+        fetchInit = {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            course_id: courseId,
+            enrollment_id: latestEnrollment?.id || undefined,
+            confirm_switch: confirmSwitch,
+          }),
+        };
+      }
+
+      const res = await fetch(`${API_ENDPOINTS.selectCourse}?lang=${lang}`, fetchInit);
+      const payload = await res.json();
+      if (res.ok && payload?.data) {
+        const updatedLatest = Array.isArray(payload.data.enrollments) && payload.data.enrollments.length > 0
+          ? payload.data.enrollments[0]
+          : null;
+        const awaitsAdmin = updatedLatest?.previous_level_approval_status === 'pending';
+
+        setUser(payload.data);
+        localStorage.setItem('student_user', JSON.stringify(payload.data));
+        loadNotifications();
+        setSwitchModalCourse(null);
+        setProofModalCourse(null);
+        setProofFile(null);
+        setSelectingCourseId(null);
+        setValidatedCourseId(courseId);
+
+        if (awaitsAdmin) {
+          toast.success(
+            lang === 'en'
+              ? 'Proof submitted! The school will verify your document before you can proceed to payment.'
+              : lang === 'pt'
+              ? 'Comprovante enviado! A escola verificará seu documento antes de liberar o pagamento.'
+              : 'Justificatif envoyé ! L’école va vérifier votre document avant de vous permettre de poursuivre vers le paiement.'
+          );
+          window.setTimeout(() => {
+            setValidatedCourseId(null);
+          }, 900);
+        } else {
+          toast.success(
+            lang === 'en'
+              ? 'Course validated! Redirecting to payment...'
+              : lang === 'pt'
+              ? 'Curso validado! Redirecionando para o pagamento...'
+              : 'Cours validé ! Redirection vers le paiement...'
+          );
+          window.setTimeout(() => {
+            setValidatedCourseId(null);
+            setActiveTab('payments');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }, 700);
+        }
+      } else {
+        setSelectingCourseId(null);
+        toast.error(payload?.message || 'Impossible de sélectionner ce cours.');
+      }
+    } catch {
+      setSelectingCourseId(null);
+      toast.error('Impossible de contacter le serveur.');
+    }
+  };
+
+  const formationTitle = selectedCourse?.title || latestEnrollment?.level_name || pt.defaultLevel;
   const studyModeLabel =
     latestEnrollment?.study_mode === 'remote_home_country'
       ? pt.modeRemote
@@ -1317,7 +1935,6 @@ export const StudentPortalPage: React.FC = () => {
   const hasOfficialDocs = (user?.official_documents?.length || 0) > 0;
   const isCompletedEnrollment = latestEnrollment?.status === 'completed' || latestEnrollment?.status === 'validated';
   const isVisaGranted = latestVisa?.visa_outcome === 'granted';
-  const isVisaActive = Boolean(latestVisa && (latestVisa.status !== 'draft' || hasOfficialDocs || isFullyPaid));
 
   const nextLevelMap: Record<string, string> = {
     A1: 'A2',
@@ -1329,23 +1946,10 @@ export const StudentPortalPage: React.FC = () => {
   const nextLevelCode = nextLevelMap[levelCodeLabel] || 'Niveau supérieur';
 
   // Statuts dynamiques des 6 étapes du parcours
-  const step2Done = hasPaidAtLeastOne;
-  const step3Done = isCompletedEnrollment;
-  const step3Active = step2Done && !step3Done;
   const step4Done = isCompletedEnrollment;
-  const step5Done = isFullyPaid && isCompletedEnrollment;
   const step6Done = isVisaGranted;
-  const step6Active = !step6Done && (isVisaActive || isFullyPaid);
   const nextPendingInstallmentNo =
     inst1Status !== 'paid' ? 1 : inst2Status !== 'paid' ? 2 : inst3Status !== 'paid' ? 3 : null;
-  const nextPendingAmount =
-    nextPendingInstallmentNo === 1
-      ? inst1Amount
-      : nextPendingInstallmentNo === 2
-      ? inst2Amount
-      : nextPendingInstallmentNo === 3
-      ? inst3Amount
-      : 0;
 
   const formatMoney = (val: number, curr = currencyCode, decimals = true) => {
     if (curr === 'XOF' || curr === 'FCFA') {
@@ -1458,6 +2062,15 @@ export const StudentPortalPage: React.FC = () => {
 
           <button
             type="button"
+            className={`portal-menu-link ${activeTab === 'events' ? 'active' : ''}`}
+            onClick={() => setActiveTab('events')}
+          >
+            <i className="fa-solid fa-calendar-days"></i>
+            <span>{lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}</span>
+          </button>
+
+          <button
+            type="button"
             className={`portal-menu-link ${activeTab === 'requests' ? 'active' : ''}`}
             onClick={() => setActiveTab('requests')}
           >
@@ -1510,20 +2123,176 @@ export const StudentPortalPage: React.FC = () => {
               {activeTab === 'payments' && pt.topPayments}
               {activeTab === 'courses' && pt.topCourses}
               {activeTab === 'visa' && pt.topVisa}
+              {activeTab === 'events' && (lang === 'en' ? 'Events & Invitations' : lang === 'pt' ? 'Eventos & Convites' : 'Événements & Invitations')}
               {activeTab === 'requests' && pt.topRequests}
               {activeTab === 'refund' && pt.topRefund}
             </h1>
-            <span className="portal-status-tag">
-              <i className="fa-solid fa-circle-check"></i>
-              <span>{pt.candidacyTag}</span>
-            </span>
           </div>
 
-          <div className="portal-topbar-actions">
-            <Link to="/" className="portal-site-link">
-              <i className="fa-solid fa-house"></i>
-              <span>{pt.publicSite}</span>
-            </Link>
+          <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', position: 'relative' }}>
+            {/* Cloche de Notifications In-App */}
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isNotifOpen;
+                  setIsNotifOpen(next);
+                  if (next) loadNotifications();
+                }}
+                aria-label="Notifications"
+                title="Notifications"
+                style={{
+                  position: 'relative',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  border: '1px solid #e2e8f0',
+                  background: isNotifOpen ? '#eff6ff' : '#ffffff',
+                  color: isNotifOpen ? '#1d4ed8' : '#334155',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1rem',
+                }}
+              >
+                <i className="fa-regular fa-bell"></i>
+                {unreadNotifCount > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-5px',
+                      right: '-5px',
+                      minWidth: '18px',
+                      height: '18px',
+                      padding: '0 4px',
+                      borderRadius: '999px',
+                      background: '#dc2626',
+                      color: '#ffffff',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
+                    }}
+                  >
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {isNotifOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '46px',
+                    right: 0,
+                    width: 'min(370px, 88vw)',
+                    maxHeight: '440px',
+                    overflowY: 'auto',
+                    background: '#ffffff',
+                    borderRadius: '14px',
+                    border: '1px solid #cbd5e1',
+                    boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
+                    zIndex: 1200,
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '0.85rem 1rem',
+                      borderBottom: '1px solid #e2e8f0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      position: 'sticky',
+                      top: 0,
+                      background: '#ffffff',
+                      zIndex: 2,
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.88rem', color: '#0f172a' }}>
+                      {lang === 'en' ? 'Notifications' : lang === 'pt' ? 'Notificações' : 'Notifications'}
+                      {unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}
+                    </strong>
+                    {unreadNotifCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#2563eb',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lang === 'en' ? 'Mark all read' : lang === 'pt' ? 'Marcar todas lidas' : 'Tout marquer lu'}
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <div style={{ padding: '1.75rem 1rem', textAlign: 'center', color: '#64748b', fontSize: '0.84rem' }}>
+                      {lang === 'en'
+                        ? 'No notifications yet.'
+                        : lang === 'pt'
+                        ? 'Nenhuma notificação no momento.'
+                        : 'Aucune notification pour le moment.'}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {notifications.map((n) => {
+                        const toneColor =
+                          n.tone === 'success'
+                            ? '#059669'
+                            : n.tone === 'warning'
+                            ? '#d97706'
+                            : n.tone === 'danger'
+                            ? '#dc2626'
+                            : '#2563eb';
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleOpenNotification(n)}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              border: 'none',
+                              borderBottom: '1px solid #f1f5f9',
+                              background: n.is_read ? '#ffffff' : '#f0f7ff',
+                              padding: '0.85rem 1rem',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '0.7rem',
+                            }}
+                          >
+                            <i className={`fa-solid ${n.icon || 'fa-bell'}`} style={{ color: toneColor, marginTop: '3px', fontSize: '0.95rem' }}></i>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                <strong style={{ fontSize: '0.82rem', color: '#0f172a' }}>{n.title}</strong>
+                                {!n.is_read && (
+                                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563eb', flexShrink: 0 }} />
+                                )}
+                              </div>
+                              <p style={{ margin: '3px 0 4px', fontSize: '0.77rem', color: '#475569', lineHeight: 1.45 }}>
+                                {n.body}
+                              </p>
+                              {n.created_at && (
+                                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{n.created_at}</span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -1580,6 +2349,14 @@ export const StudentPortalPage: React.FC = () => {
             </button>
             <button
               type="button"
+              className={`portal-mobile-nav-pill ${activeTab === 'events' ? 'active' : ''}`}
+              onClick={() => setActiveTab('events')}
+            >
+              <i className="fa-solid fa-calendar-days"></i>
+              <span>{lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}</span>
+            </button>
+            <button
+              type="button"
               className={`portal-mobile-nav-pill ${activeTab === 'requests' ? 'active' : ''}`}
               onClick={() => setActiveTab('requests')}
             >
@@ -1598,521 +2375,720 @@ export const StudentPortalPage: React.FC = () => {
         </div>
 
         <main className="portal-page-body">
-          {/* ONGLET 1 : OVERVIEW */}
-          {activeTab === 'overview' && (
-            <>
-              {isFullyPaid ? (
-                <div className="portal-action-banner" style={{ background: '#ecfdf5', borderColor: '#a7f3d0' }}>
-                  <div className="portal-action-content">
-                    <i className="fa-solid fa-circle-check portal-action-icon" style={{ color: '#059669' }}></i>
-                    <div>
-                      <div className="portal-action-title" style={{ color: '#065f46' }}>
-                        {lang === 'en'
-                          ? `Tuition Fully Paid (${formationTitle})`
-                          : lang === 'pt'
-                          ? `Mensalidade totalmente quitada (${formationTitle})`
-                          : `Scolarité intégralement réglée (${formationTitle})`}
+          {/* ONGLET 1 : OVERVIEW — Dashboard dynamique style Coursera */}
+          {activeTab === 'overview' && (() => {
+            const firstName = (user?.profile?.first_name || fullName.split(' ')[0] || '').trim();
+            const displayUniversity =
+              selectedCourse?.university_name ||
+              latestEnrollment?.target_university_name ||
+              'Brasil·É';
+            const displayLocation = selectedCourse?.region || `${cityName}${cityState ? ` (${cityState})` : ''}`;
+            const attendanceRate = latestEnrollment?.attendance?.rate_percent ?? 100;
+            const unjustifiedAbsences = latestEnrollment?.attendance?.unjustified_absences ?? 0;
+            const avgScore = latestEnrollment?.grades?.average_score ?? null;
+            const hasCert = Boolean(latestEnrollment?.certificate_code);
+
+            // Calcul exact synchronisé avec les 6 étapes de Mon Parcours
+            const dashStepsDone =
+              1 +
+              (hasSelectedCourse ? 1 : 0) +
+              (hasPaidAtLeastOne ? 1 : 0) +
+              (step4Done || (avgScore !== null && avgScore >= 14) || hasCert ? 1 : 0) +
+              (step4Done || (avgScore !== null && avgScore >= 14) || hasCert ? 1 : 0) +
+              (step6Done || hasCert ? 1 : 0);
+            const dashProgress = Math.round((dashStepsDone / 6) * 100);
+
+            const balanceDue =
+              (serviceFeePaid ? 0 : serviceFee) +
+              (isFullyPaid ? 0 : remainingAmount > 0 ? remainingAmount : totalPrice);
+
+            const nextAction = !hasSelectedCourse
+              ? {
+                  label: lang === 'en' ? 'Choose a course' : lang === 'pt' ? 'Escolher um curso' : 'Choisir mon cours',
+                  tab: 'courses' as TabKey,
+                  subtitle:
+                    lang === 'en'
+                      ? 'Select a Portuguese course at a partner university to reserve your seat and unlock payment.'
+                      : lang === 'pt'
+                      ? 'Selecione um curso de português em uma universidade parceira para reservar sua vaga.'
+                      : 'Sélectionnez un cours de portugais dans une université partenaire pour réserver votre place et débloquer le paiement.',
+                }
+              : !hasPaidAtLeastOne
+              ? {
+                  label: lang === 'en' ? 'Proceed to payment' : lang === 'pt' ? 'Ir para pagamento' : 'Procéder au paiement',
+                  tab: 'payments' as TabKey,
+                  subtitle:
+                    lang === 'en'
+                      ? 'Your seat is reserved. Complete your payment to unlock course materials and your official enrollment letter.'
+                      : lang === 'pt'
+                      ? 'Sua vaga está reservada. Conclua o pagamento para liberar os materiais e sua declaração oficial.'
+                      : 'Votre place est réservée. Finalisez le paiement pour débloquer vos supports de cours et votre attestation officielle.',
+                }
+              : !isFullyPaid
+              ? {
+                  label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
+                  tab: 'courses' as TabKey,
+                  subtitle:
+                    lang === 'en'
+                      ? `Your enrollment is active (${paidInstallmentsCount}/3 installments confirmed). Next installment: #${nextPendingInstallmentNo}.`
+                      : lang === 'pt'
+                      ? `Sua matrícula está ativa (${paidInstallmentsCount}/3 parcelas confirmadas). Próxima parcela: nº ${nextPendingInstallmentNo}.`
+                      : `Votre inscription est active (${paidInstallmentsCount}/3 tranches réglées). Prochaine échéance : Tranche ${nextPendingInstallmentNo}.`,
+                }
+              : {
+                  label: lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar meu curso' : 'Accéder à mon cours',
+                  tab: 'courses' as TabKey,
+                  subtitle:
+                    lang === 'en'
+                      ? 'Your tuition is fully paid. All your course materials and official documents are available.'
+                      : lang === 'pt'
+                      ? 'Sua mensalidade está totalmente quitada. Todos os materiais e documentos estão disponíveis.'
+                      : 'Votre scolarité est intégralement réglée. Tous vos supports de cours et documents officiels sont disponibles.',
+                };
+
+            const adminDocs = user?.official_documents || [];
+            const findDoc = (keywords: string[]) =>
+              adminDocs.find((d) => keywords.some((k) => d.title.toLowerCase().includes(k)));
+            const docAttestation = findDoc(['attestation', 'certificat', 'inscription']);
+            const docContrat = findDoc(['contrat', 'garantie', 'remboursement']);
+            const docFiche = findDoc(['fiche', 'candidature']);
+            const docGuide = findDoc(['guide', 'installation', 'visa']);
+            const matchedIds = new Set(
+              [docAttestation, docContrat, docFiche, docGuide].filter(Boolean).map((d) => d!.id)
+            );
+            const extraDocs = adminDocs.filter((d) => !matchedIds.has(d.id));
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {/* En-tête personnel directement sur le fond (façon Coursera Home) */}
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    {lang === 'en'
+                      ? `Welcome back${firstName ? `, ${firstName}` : ''}`
+                      : lang === 'pt'
+                      ? `Olá${firstName ? `, ${firstName}` : ''}`
+                      : `Bonjour${firstName ? `, ${firstName}` : ''}`}
+                  </h2>
+                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                    {nextAction.subtitle}
+                  </p>
+                </div>
+
+                {/* Carte Principale "Mon Programme" façon Coursera My Learning */}
+                <section
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'stretch',
+                  }}
+                >
+                  {selectedCourse ? (
+                    <>
+                      {/* Vignette du cours (image admin ou image par défaut) */}
+                      <div
+                        style={{
+                          flex: '0 0 220px',
+                          minHeight: '150px',
+                          background: selectedCourse.cover_image_url ? '#f1f5f9' : '#ffffff',
+                          borderRight: '1px solid #f1f5f9',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <img
+                          src={selectedCourse.cover_image_url || '/images/default-course-cover.jpg'}
+                          alt={selectedCourse.title}
+                          style={
+                            selectedCourse.cover_image_url
+                              ? { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+                              : { width: '110px', height: '110px', objectFit: 'contain', display: 'block' }
+                          }
+                        />
                       </div>
-                      <div className="portal-action-desc" style={{ color: '#047857' }}>
-                        {lang === 'en'
-                          ? 'Your official enrollment file is active and your certificate is being issued.'
-                          : lang === 'pt'
-                          ? 'Sua matrícula oficial está ativa e sua declaração está sendo emitida.'
-                          : 'Votre inscription officielle est active et votre attestation est en cours d’émission.'}
+
+                      {/* Infos & progression */}
+                      <div
+                        style={{
+                          flex: '1 1 340px',
+                          padding: '1.35rem 1.5rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'center',
+                          gap: '0.55rem',
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569' }}>
+                          {selectedCourse.university_name} · {selectedCourse.region}
+                        </div>
+                        <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.35 }}>
+                          {selectedCourse.title}
+                        </h3>
+
+                        {/* Jauge de progression du parcours */}
+                        <div style={{ maxWidth: '420px', marginTop: '0.25rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginBottom: '0.35rem' }}>
+                            <span>
+                              {dashStepsDone} / 6{' '}
+                              {lang === 'en' ? 'steps completed' : lang === 'pt' ? 'etapas concluídas' : 'étapes validées'}
+                            </span>
+                            <span style={{ fontWeight: 600, color: '#0f172a' }}>{dashProgress} %</span>
+                          </div>
+                          <div style={{ height: '6px', borderRadius: '999px', background: '#e2e8f0', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${dashProgress}%`,
+                                height: '100%',
+                                borderRadius: '999px',
+                                background: dashProgress === 100 ? '#059669' : '#0056d2',
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {!hasPaidAtLeastOne && reservationSecondsLeft !== null && reservationSecondsLeft > 0 && (
+                          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#b45309', marginTop: '0.15rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <i className="fa-regular fa-hourglass-half"></i>
+                            <span>
+                              {lang === 'en'
+                                ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
+                                : lang === 'pt'
+                                ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                                : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
+                            </span>
+                          </div>
+                        )}
                       </div>
+
+                      {/* Colonne action unique à droite */}
+                      <div
+                        style={{
+                          flex: '0 0 auto',
+                          padding: '1.35rem 1.5rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'center',
+                          alignItems: 'flex-end',
+                          gap: '0.6rem',
+                          borderLeft: '1px solid #f1f5f9',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab(nextAction.tab)}
+                          style={{
+                            background: '#0056d2',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: '0.68rem 1.35rem',
+                            fontSize: '0.86rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span>{nextAction.label}</span>
+                          <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.76rem' }}></i>
+                        </button>
+                        {!isFullyPaid && hasPaidAtLeastOne && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('payments')}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#475569',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              textDecoration: 'underline',
+                              padding: 0,
+                            }}
+                          >
+                            {lang === 'en' ? 'View installments' : lang === 'pt' ? 'Ver parcelas' : 'Voir mes échéances'}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div
+                      style={{
+                        width: '100%',
+                        padding: '1.5rem',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '1rem',
+                      }}
+                    >
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#0f172a' }}>
+                          {lang === 'en'
+                            ? 'No course selected yet'
+                            : lang === 'pt'
+                            ? 'Nenhum curso selecionado ainda'
+                            : 'Aucun cours sélectionné pour le moment'}
+                        </h3>
+                        <p style={{ margin: '0.3rem 0 0', fontSize: '0.86rem', color: '#64748b' }}>
+                          {lang === 'en'
+                            ? `Browse available programs at ${displayUniversity} or our other partner universities.`
+                            : lang === 'pt'
+                            ? `Explore os programas disponíveis na ${displayUniversity} ou em outras universidades parceiras.`
+                            : `Découvrez les programmes disponibles à ${displayUniversity} ou dans nos autres universités partenaires.`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('courses')}
+                        style={{
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0.68rem 1.35rem',
+                          fontSize: '0.86rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        <span>{nextAction.label}</span>
+                        <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.76rem' }}></i>
+                      </button>
                     </div>
-                  </div>
+                  )}
+                </section>
+
+                {/* 4 indicateurs clés dynamiques et sobres (cliquables) */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                    gap: '1rem',
+                  }}
+                >
                   <button
                     type="button"
-                    className="portal-action-btn"
-                    style={{ background: '#059669' }}
-                    onClick={() => setActiveTab('payments')}
+                    onClick={() => setActiveTab('journey')}
+                    style={{
+                      textAlign: 'left',
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.1rem 1.25rem',
+                      cursor: 'pointer',
+                    }}
                   >
-                    <i className="fa-solid fa-receipt"></i> {lang === 'en' ? 'View Receipts' : lang === 'pt' ? 'Ver Recibos' : 'Voir mes paiements'}
-                  </button>
-                </div>
-              ) : hasPaidAtLeastOne ? (
-                <div className="portal-action-banner" style={{ background: '#ecfdf5', borderColor: '#a7f3d0' }}>
-                  <div className="portal-action-content">
-                    <i className="fa-solid fa-circle-check portal-action-icon" style={{ color: '#059669' }}></i>
-                    <div>
-                      <div className="portal-action-title" style={{ color: '#065f46' }}>
-                        {lang === 'en'
-                          ? `${paidInstallmentsCount} installment(s) confirmed (${formationTitle}) — Remaining: ${formatMoney(remainingAmount)}`
-                          : lang === 'pt'
-                          ? `${paidInstallmentsCount} parcela(s) confirmada(s) (${formationTitle}) — Restante: ${formatMoney(remainingAmount)}`
-                          : `${paidInstallmentsCount === 1 ? '1ère tranche réglée' : `${paidInstallmentsCount} tranches réglées`} (${formationTitle}) — Solde restant : ${formatMoney(remainingAmount)}`}
-                      </div>
-                      <div className="portal-action-desc" style={{ color: '#047857' }}>
-                        {lang === 'en'
-                          ? `Paid so far: ${formatMoney(totalPaid)}. Next installment: #${nextPendingInstallmentNo} (${formatMoney(nextPendingAmount)}).`
-                          : lang === 'pt'
-                          ? `Total pago: ${formatMoney(totalPaid)}. Próxima parcela: nº ${nextPendingInstallmentNo} (${formatMoney(nextPendingAmount)}).`
-                          : `Déjà réglé : ${formatMoney(totalPaid)}. Votre dossier est actif. Prochaine échéance : Tranche ${nextPendingInstallmentNo} (${formatMoney(nextPendingAmount)}).`}
-                      </div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                      {lang === 'en' ? 'Progress' : lang === 'pt' ? 'Progresso' : 'Parcours'}
                     </div>
-                  </div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>
+                      {dashStepsDone} / 6
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      {dashProgress} % {lang === 'en' ? 'completed' : lang === 'pt' ? 'concluído' : 'validé'}
+                    </div>
+                  </button>
+
                   <button
                     type="button"
-                    className="portal-action-btn"
-                    style={{ background: '#059669' }}
                     onClick={() => setActiveTab('payments')}
+                    style={{
+                      textAlign: 'left',
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.1rem 1.25rem',
+                      cursor: 'pointer',
+                    }}
                   >
-                    <i className="fa-solid fa-credit-card"></i> {lang === 'en' ? `Pay Installment ${nextPendingInstallmentNo}` : lang === 'pt' ? `Pagar Parcela ${nextPendingInstallmentNo}` : `Régler la tranche ${nextPendingInstallmentNo}`}
-                  </button>
-                </div>
-              ) : (
-                <div className="portal-action-banner">
-                  <div className="portal-action-content">
-                    <i className="fa-solid fa-circle-exclamation portal-action-icon"></i>
-                    <div>
-                      <div className="portal-action-title">
-                        {lang === 'en'
-                          ? `Next required action: 1st installment payment (${formationTitle})`
-                          : lang === 'pt'
-                          ? `Próxima ação necessária: Pagamento da 1ª parcela (${formationTitle})`
-                          : `Prochaine action requise : Règlement de la 1ère tranche (${formationTitle})`}
-                      </div>
-                      <div className="portal-action-desc">
-                        {pt.actionDesc}
-                      </div>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                      {lang === 'en' ? 'Balance due' : lang === 'pt' ? 'Saldo a pagar' : 'Reste à régler'}
                     </div>
-                  </div>
+                    <div
+                      style={{
+                        fontSize: '1.35rem',
+                        fontWeight: 800,
+                        color: balanceDue <= 0 && hasSelectedCourse ? '#059669' : '#0f172a',
+                        marginTop: '0.25rem',
+                      }}
+                    >
+                      {!hasSelectedCourse
+                        ? '—'
+                        : balanceDue <= 0
+                        ? lang === 'en' ? 'Paid ✓' : lang === 'pt' ? 'Quitado ✓' : 'Réglé ✓'
+                        : formatMoney(balanceDue)}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      {totalPaid > 0
+                        ? `${lang === 'en' ? 'Paid:' : lang === 'pt' ? 'Pago:' : 'Déjà payé :'} ${formatMoney(totalPaid)}`
+                        : lang === 'en' ? 'Full or 3 installments' : lang === 'pt' ? 'À vista ou em 3x' : 'Comptant ou en 3 tranches'}
+                    </div>
+                  </button>
+
                   <button
                     type="button"
-                    className="portal-action-btn"
-                    onClick={() => setActiveTab('payments')}
+                    onClick={() => setActiveTab('courses')}
+                    style={{
+                      textAlign: 'left',
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.1rem 1.25rem',
+                      cursor: 'pointer',
+                    }}
                   >
-                    <i className="fa-solid fa-credit-card"></i> {pt.actionBtn}
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                      {lang === 'en' ? 'Attendance' : lang === 'pt' ? 'Frequência' : 'Assiduité'}
+                    </div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>
+                      {attendanceRate} %
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      {unjustifiedAbsences}{' '}
+                      {lang === 'en' ? 'unjustified absence(s)' : lang === 'pt' ? 'falta(s) sem justificativa' : 'absence(s) non justifiée(s)'}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('courses')}
+                    style={{
+                      textAlign: 'left',
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.1rem 1.25rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                      {lang === 'en' ? 'Average grade' : lang === 'pt' ? 'Média geral' : 'Moyenne générale'}
+                    </div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>
+                      {avgScore !== null ? `${avgScore.toFixed(1)} / 20` : '— / 20'}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      {lang === 'en' ? 'Passing threshold: 14/20' : lang === 'pt' ? 'Mínimo: 14/20' : 'Seuil de réussite : 14/20'}
+                    </div>
                   </button>
                 </div>
-              )}
 
-              <div className="portal-summary-strip">
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon blue">
-                    <i className="fa-solid fa-book-open"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.cardProgramCaption}</div>
-                    <div className="title">{formationTitle}</div>
-                    <div className="sub">
-                      {pt.hostCityPrefix} {cityName} ({cityState})
+                {/* Grille 2 colonnes sobre : Dossier académique + Documents officiels */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                    gap: '1.25rem',
+                    alignItems: 'start',
+                  }}
+                >
+                  {/* Colonne 1 : Informations du dossier */}
+                  <section
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.25rem 1.4rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                        {pt.academicFileTitle}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('profile')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#0056d2',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        {lang === 'en' ? 'View all' : lang === 'pt' ? 'Ver tudo' : 'Voir tout'}
+                      </button>
                     </div>
-                  </div>
-                </div>
 
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon green">
-                    <i className="fa-solid fa-user-check"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.cardStatusCaption}</div>
-                    <div className="title">{pt.cardStatusTitle}</div>
-                    <div className="sub">Réf : {candidateNumber}</div>
-                  </div>
-                </div>
+                    {[
+                      { label: pt.propHolder, value: fullName },
+                      { label: pt.propStudentId, value: candidateNumber },
+                      { label: lang === 'en' ? 'University' : lang === 'pt' ? 'Universidade' : 'Université', value: displayUniversity },
+                      { label: pt.propHostCity, value: displayLocation },
+                      { label: pt.propMode, value: studyModeLabel },
+                      { label: pt.propRhythm, value: rhythmLabel },
+                    ].map((row, idx) => (
+                      <div
+                        key={row.label}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '1rem',
+                          padding: '0.68rem 0',
+                          borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                          fontSize: '0.84rem',
+                        }}
+                      >
+                        <span style={{ color: '#64748b' }}>{row.label}</span>
+                        <span style={{ color: '#0f172a', fontWeight: 600, textAlign: 'right' }}>{row.value}</span>
+                      </div>
+                    ))}
+                  </section>
 
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon purple">
-                    <i className="fa-solid fa-shield-halved"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.cardGuaranteeCaption}</div>
-                    <div className="title">{pt.cardGuaranteeTitle}</div>
-                    <div className="sub">{pt.cardGuaranteeSub}</div>
-                  </div>
+                  {/* Colonne 2 : Documents & Attestations (lignes propres séparées par filets, zéro carte imbriquée) */}
+                  <section
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.25rem 1.4rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                        {pt.docsTitle}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('visa')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#0056d2',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        {lang === 'en' ? 'Manage' : lang === 'pt' ? 'Gerenciar' : 'Voir tout'}
+                      </button>
+                    </div>
+
+                    {/* 1. Attestation d'inscription */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.72rem 0' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0f172a' }}>
+                          {docAttestation?.title || pt.doc1Title}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                          {hasPaidAtLeastOne && latestEnrollment?.certificate_code
+                            ? `QR Code · ${latestEnrollment.certificate_code}`
+                            : docAttestation?.issued_at
+                            ? `Délivrée le ${docAttestation.issued_at}`
+                            : pt.doc1Sub}
+                        </div>
+                      </div>
+                      {hasPaidAtLeastOne && latestEnrollment?.certificate_code ? (
+                        <button
+                          type="button"
+                          onClick={handleOpenSecureCertificate}
+                          style={{
+                            background: '#0056d2',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: '0.4rem 0.8rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {pt.download}
+                        </button>
+                      ) : docAttestation?.file_url ? (
+                        <a
+                          href={docAttestation.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          style={{
+                            background: '#0056d2',
+                            color: '#ffffff',
+                            borderRadius: '8px',
+                            padding: '0.4rem 0.8rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {pt.download}
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: hasPaidAtLeastOne ? '#0056d2' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                          {hasPaidAtLeastOne
+                            ? lang === 'en' ? 'In progress' : lang === 'pt' ? 'Em emissão' : 'En cours'
+                            : pt.doc1Badge}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 2. Contrat & Garantie 85 % */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.72rem 0', borderTop: '1px solid #f1f5f9' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0f172a' }}>
+                          {docContrat?.title || pt.doc2Title}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                          {docContrat?.issued_at ? `Délivré le ${docContrat.issued_at}` : pt.doc2Sub}
+                        </div>
+                      </div>
+                      {docContrat?.file_url ? (
+                        <a
+                          href={docContrat.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            color: '#0f172a',
+                            borderRadius: '8px',
+                            padding: '0.38rem 0.78rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {pt.download}
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                          {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 3. Fiche de candidature */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.72rem 0', borderTop: '1px solid #f1f5f9' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0f172a' }}>
+                          {docFiche?.title || pt.doc3Title}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                          {docFiche?.issued_at ? `Délivrée le ${docFiche.issued_at}` : `Réf ${candidateNumber}`}
+                        </div>
+                      </div>
+                      {docFiche?.file_url ? (
+                        <a
+                          href={docFiche.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            color: '#0f172a',
+                            borderRadius: '8px',
+                            padding: '0.38rem 0.78rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {pt.download}
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                          {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 4. Guide d'installation & Visa */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.72rem 0', borderTop: '1px solid #f1f5f9' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0f172a' }}>
+                          {docGuide?.title || pt.doc4Title}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                          {docGuide?.issued_at ? `Délivré le ${docGuide.issued_at}` : pt.doc4Sub}
+                        </div>
+                      </div>
+                      {docGuide?.file_url ? (
+                        <a
+                          href={docGuide.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            color: '#0f172a',
+                            borderRadius: '8px',
+                            padding: '0.38rem 0.78rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {pt.consult}
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                          {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Autres documents officiels envoyés par l'école */}
+                    {extraDocs.map((doc) => (
+                      <div
+                        key={doc.id}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.72rem 0', borderTop: '1px solid #f1f5f9' }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0f172a' }}>{doc.title}</div>
+                          <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                            {doc.issued_at ? `Envoyé le ${doc.issued_at}` : 'Document officiel'}
+                          </div>
+                        </div>
+                        {doc.file_url && (
+                          <a
+                            href={doc.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            style={{
+                              border: '1px solid #cbd5e1',
+                              color: '#0f172a',
+                              borderRadius: '8px',
+                              padding: '0.38rem 0.78rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              textDecoration: 'none',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {pt.download}
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </section>
                 </div>
               </div>
-
-              <div className="portal-journey-card">
-                <div className="portal-journey-header">
-                  <h2>{pt.journeyHeader}</h2>
-                  <span className="portal-status-tag">
-                    {hasPaidAtLeastOne
-                      ? lang === 'en'
-                        ? 'Step 3 active'
-                        : lang === 'pt'
-                        ? 'Etapa 3 em andamento'
-                        : 'Étape 3 en cours'
-                      : pt.journeyStep2Active}
-                  </span>
-                </div>
-                <div className="portal-journey-grid">
-                  <div className="portal-journey-step completed">
-                    <span className="portal-step-pill completed">
-                      <i className="fa-solid fa-check"></i>
-                    </span>
-                    <div className="portal-journey-step-title">{pt.step1Title}</div>
-                    <div className="portal-journey-step-desc">{pt.step1Desc}</div>
-                  </div>
-
-                  <div className={`portal-journey-step ${hasPaidAtLeastOne ? 'completed' : 'active'}`}>
-                    <span className={`portal-step-pill ${hasPaidAtLeastOne ? 'completed' : 'active'}`}>
-                      {hasPaidAtLeastOne ? <i className="fa-solid fa-check"></i> : '2'}
-                    </span>
-                    <div className="portal-journey-step-title">
-                      {lang === 'en'
-                        ? `2. Payment ${levelCodeLabel}`
-                        : lang === 'pt'
-                        ? `2. Pagamento ${levelCodeLabel}`
-                        : `2. Paiement ${levelCodeLabel}`}
-                    </div>
-                    <div className="portal-journey-step-desc">
-                      {hasPaidAtLeastOne
-                        ? `${formatMoney(totalPaid)} ${lang === 'en' ? 'paid' : lang === 'pt' ? 'pago' : 'réglé'}`
-                        : pt.step2Desc}
-                    </div>
-                  </div>
-
-                  <div className={`portal-journey-step ${hasPaidAtLeastOne ? 'active' : ''}`}>
-                    <span className={`portal-step-pill ${hasPaidAtLeastOne ? 'active' : 'pending'}`}>3</span>
-                    <div className="portal-journey-step-title">{pt.step3Title}</div>
-                    <div className="portal-journey-step-desc">{pt.step3Desc}</div>
-                  </div>
-
-                  <div className="portal-journey-step">
-                    <span className="portal-step-pill pending">4</span>
-                    <div className="portal-journey-step-title">{pt.step4Title}</div>
-                    <div className="portal-journey-step-desc">
-                      {lang === 'en' ? `Validation ${levelCodeLabel} (14/20)` : lang === 'pt' ? `Validação ${levelCodeLabel} (14/20)` : `Validation ${levelCodeLabel} (14/20)`}
-                    </div>
-                  </div>
-
-                  <div className="portal-journey-step">
-                    <span className="portal-step-pill pending">5</span>
-                    <div className="portal-journey-step-title">
-                      {lang === 'en' ? `5. Next: ${nextLevelCode}` : lang === 'pt' ? `5. Próximo: ${nextLevelCode}` : `5. Choix ${nextLevelCode}`}
-                    </div>
-                    <div className="portal-journey-step-desc">{pt.step5Desc}</div>
-                  </div>
-
-                  <div className={`portal-journey-step ${step6Done ? 'completed' : step6Active ? 'active' : ''}`}>
-                    <span className={`portal-step-pill ${step6Done ? 'completed' : step6Active ? 'active' : 'pending'}`}>
-                      {step6Done ? <i className="fa-solid fa-check"></i> : '6'}
-                    </span>
-                    <div className="portal-journey-step-title">{pt.step6Title}</div>
-                    <div className="portal-journey-step-desc">
-                      {step6Done
-                        ? lang === 'en' ? 'Visa Granted' : lang === 'pt' ? 'Visto Aprovado' : 'Visa Accordé'
-                        : hasOfficialDocs
-                        ? lang === 'en' ? 'Docs issued' : lang === 'pt' ? 'Docs emitidos' : 'Documents délivrés'
-                        : pt.step6Desc}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="portal-main-grid">
-                <div className="portal-section-card">
-                  <h3 className="portal-section-card-title">
-                    <i className="fa-solid fa-address-card"></i>
-                    <span>{pt.academicFileTitle}</span>
-                  </h3>
-                  <table className="portal-clean-table">
-                    <tbody>
-                      <tr>
-                        <td className="prop">{pt.propHolder}</td>
-                        <td className="val">{fullName}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propStudentId}</td>
-                        <td className="val">{candidateNumber}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propEmail}</td>
-                        <td className="val">{user?.email || 'komlakimi@gmail.com'}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propPhone}</td>
-                        <td className="val">{user?.profile?.phone || '+228 90 0998898'}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propLevel}</td>
-                        <td className="val">{formationTitle}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propMode}</td>
-                        <td className="val">{studyModeLabel}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propHostCity}</td>
-                        <td className="val">
-                          {cityName} ({cityState})
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propRhythm}</td>
-                        <td className="val">{rhythmLabel}</td>
-                      </tr>
-                      <tr>
-                        <td className="prop">{pt.propDiploma}</td>
-                        <td className="val">{pt.valDiploma}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="portal-section-card">
-                  <h3 className="portal-section-card-title">
-                    <i className="fa-solid fa-file-pdf"></i>
-                    <span>{pt.docsTitle}</span>
-                  </h3>
-                  <div className="portal-docs-stack">
-                    {/* Documents officiels envoyés par l'administration */}
-                    {(() => {
-                      const adminDocs = user?.official_documents || [];
-                      const findDoc = (keywords: string[]) =>
-                        adminDocs.find((d) =>
-                          keywords.some((k) => d.title.toLowerCase().includes(k))
-                        );
-
-                      const docAttestation = findDoc(['attestation', 'certificat', 'inscription']);
-                      const docContrat = findDoc(['contrat', 'garantie', 'remboursement']);
-                      const docFiche = findDoc(['fiche', 'candidature']);
-                      const docGuide = findDoc(['guide', 'installation', 'visa']);
-
-                      const matchedIds = new Set(
-                        [docAttestation, docContrat, docFiche, docGuide]
-                          .filter(Boolean)
-                          .map((d) => d!.id)
-                      );
-                      const extraDocs = adminDocs.filter((d) => !matchedIds.has(d.id));
-
-                      return (
-                        <>
-                          {/* 1. Attestation d'Inscription sécurisée (QR Code automatique après paiement) */}
-                          {hasPaidAtLeastOne && latestEnrollment?.certificate_code ? (
-                            <button
-                              type="button"
-                              onClick={handleOpenSecureCertificate}
-                              className="portal-doc-entry"
-                              style={{ width: '100%', textAlign: 'left', background: '#ffffff', cursor: 'pointer' }}
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-qrcode portal-doc-icon-red" style={{ color: '#059669' }}></i>
-                                <div>
-                                  <div className="title">{pt.doc1Title}</div>
-                                  <div className="status">
-                                    {lang === 'en'
-                                      ? `Verified QR Code · Ref: ${latestEnrollment.certificate_code}`
-                                      : lang === 'pt'
-                                      ? `QR Code Verificado · Ref: ${latestEnrollment.certificate_code}`
-                                      : `Sécurisée par QR Code · Réf : ${latestEnrollment.certificate_code}`}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download} (PDF)
-                              </span>
-                            </button>
-                          ) : docAttestation?.file_url ? (
-                            <a
-                              href={docAttestation.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-lines portal-doc-icon-red"></i>
-                                <div>
-                                  <div className="title">{docAttestation.title}</div>
-                                  <div className="status">
-                                    {docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download}
-                              </span>
-                            </a>
-                          ) : (
-                            <div className="portal-doc-entry">
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-lines portal-doc-icon-red"></i>
-                                <div>
-                                  <div className="title">{pt.doc1Title}</div>
-                                  <div className="status">{pt.doc1Sub}</div>
-                                </div>
-                              </div>
-                              <span className={hasPaidAtLeastOne ? 'portal-status-tag' : 'portal-badge-pending-tag'}>
-                                {hasPaidAtLeastOne
-                                  ? lang === 'en'
-                                    ? 'In Progress (Paid)'
-                                    : lang === 'pt'
-                                    ? 'Em emissão (Pago)'
-                                    : 'En cours d’émission'
-                                  : pt.doc1Badge}
-                              </span>
-                            </div>
-                          )}
-                          {hasPaidAtLeastOne && latestEnrollment?.certificate_code && docAttestation?.file_url && (
-                            <a
-                              href={docAttestation.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-lines portal-doc-icon-red"></i>
-                                <div>
-                                  <div className="title">{docAttestation.title}</div>
-                                  <div className="status">
-                                    {docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download}
-                              </span>
-                            </a>
-                          )}
-
-                          {/* 2. Contrat & Garantie 85% */}
-                          {docContrat?.file_url ? (
-                            <a
-                              href={docContrat.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-shield" style={{ color: '#00a859', fontSize: '1.2rem' }}></i>
-                                <div>
-                                  <div className="title">{docContrat.title}</div>
-                                  <div className="status">
-                                    {docContrat.issued_at ? `Délivré le ${docContrat.issued_at}` : pt.doc2Sub}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download}
-                              </span>
-                            </a>
-                          ) : (
-                            <div className="portal-doc-entry">
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-shield" style={{ color: '#00a859', fontSize: '1.2rem' }}></i>
-                                <div>
-                                  <div className="title">{pt.doc2Title}</div>
-                                  <div className="status">{pt.doc2Sub}</div>
-                                </div>
-                              </div>
-                              <span className="portal-badge-pending-tag">
-                                {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* 3. Fiche de Candidature */}
-                          {docFiche?.file_url ? (
-                            <a
-                              href={docFiche.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                                <div>
-                                  <div className="title">{docFiche.title}</div>
-                                  <div className="status">
-                                    {docFiche.issued_at ? `Délivrée le ${docFiche.issued_at}` : `Réf ${candidateNumber}`}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download}
-                              </span>
-                            </a>
-                          ) : (
-                            <div className="portal-doc-entry">
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                                <div>
-                                  <div className="title">{pt.doc3Title}</div>
-                                  <div className="status">Réf {candidateNumber}</div>
-                                </div>
-                              </div>
-                              <span className="portal-badge-pending-tag">
-                                {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* 4. Guide d'Installation & Visa */}
-                          {docGuide?.file_url ? (
-                            <a
-                              href={docGuide.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-book" style={{ color: '#1877f2', fontSize: '1.2rem' }}></i>
-                                <div>
-                                  <div className="title">{docGuide.title}</div>
-                                  <div className="status">
-                                    {docGuide.issued_at ? `Délivré le ${docGuide.issued_at}` : pt.doc4Sub}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.consult}
-                              </span>
-                            </a>
-                          ) : (
-                            <div className="portal-doc-entry">
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-book" style={{ color: '#1877f2', fontSize: '1.2rem' }}></i>
-                                <div>
-                                  <div className="title">{pt.doc4Title}</div>
-                                  <div className="status">{pt.doc4Sub}</div>
-                                </div>
-                              </div>
-                              <span className="portal-badge-pending-tag">
-                                {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* Autres documents officiels personnalisés envoyés par l'admin */}
-                          {extraDocs.map((doc) => (
-                            <a
-                              key={doc.id}
-                              href={doc.file_url || '#'}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download
-                              className="portal-doc-entry"
-                            >
-                              <div className="portal-doc-info-block">
-                                <i className="fa-solid fa-file-circle-check" style={{ color: '#059669', fontSize: '1.2rem' }}></i>
-                                <div>
-                                  <div className="title">{doc.title}</div>
-                                  <div className="status">
-                                    {doc.issued_at ? `Envoyé le ${doc.issued_at}` : 'Document officiel'}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="portal-btn-download-pill">
-                                <i className="fa-solid fa-download"></i> {pt.download}
-                              </span>
-                            </a>
-                          ))}
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+            );
+          })()}
 
           {/* ONGLET 2 : PROFILE */}
           {activeTab === 'profile' && (
@@ -2332,956 +3308,2546 @@ export const StudentPortalPage: React.FC = () => {
             </div>
           )}
 
-          {/* ONGLET 3 : JOURNEY */}
-          {activeTab === 'journey' && (
-            <div className="portal-section-card">
-              <h3 className="portal-section-card-title">
-                <i className="fa-solid fa-route"></i>
-                <span>{pt.journeyTabTitle}</span>
-              </h3>
-              <p style={{ fontSize: '0.86rem', color: '#64748b', marginBottom: '1.25rem' }}>
-                {pt.journeyTabLead}
-              </p>
+          {/* ONGLET 3 : JOURNEY — Parcours dynamique style Coursera */}
+          {activeTab === 'journey' && (() => {
+            const targetUniDisplay =
+              selectedCourse?.university_name ||
+              latestEnrollment?.target_university_name ||
+              cityName;
+            const attendanceRate = latestEnrollment?.attendance?.rate_percent ?? 100;
+            const unjustifiedAbsences = latestEnrollment?.attendance?.unjustified_absences ?? 0;
+            const avgScore = latestEnrollment?.grades?.average_score ?? null;
+            const hasCert = Boolean(latestEnrollment?.certificate_code);
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {/* Étape 1 : Inscription Initiale */}
-                <div className="portal-journey-step completed" style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className="portal-step-pill completed"><i className="fa-solid fa-check"></i></span>
-                    <strong style={{ fontSize: '0.92rem' }}>{pt.j1Title}</strong>
-                    <span className="portal-status-tag" style={{ marginLeft: 'auto' }}>{pt.j1Tag}</span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#475569', margin: 0 }}>
-                    {pt.j1Desc} ({formationTitle} • {studyModeLabel} — {cityName}).
+            const s2Done = hasSelectedCourse;
+            const s3Done = hasPaidAtLeastOne;
+            const s4Done = step4Done || (avgScore !== null && avgScore >= 14) || hasCert;
+            const s5Done = step4Done || (avgScore !== null && avgScore >= 14) || hasCert;
+            const s6Done = step6Done || hasCert;
+
+            type JourneyStepItem = {
+              num: number;
+              title: string;
+              desc: string;
+              meta?: string;
+              state: 'completed' | 'active' | 'pending';
+              statusLabel: string;
+              actionLabel?: string;
+              onAction?: () => void;
+            };
+
+            const journeySteps: JourneyStepItem[] = [
+              {
+                num: 1,
+                title:
+                  lang === 'en'
+                    ? 'Registration & Student File'
+                    : lang === 'pt'
+                    ? 'Inscrição e Abertura do Processo'
+                    : 'Inscription et création du dossier',
+                desc:
+                  lang === 'en'
+                    ? `Account created and academic profile registered (${studyModeLabel} · ${targetUniDisplay}).`
+                    : lang === 'pt'
+                    ? `Conta criada e perfil acadêmico registrado (${studyModeLabel} · ${targetUniDisplay}).`
+                    : `Compte créé et dossier enregistré (${studyModeLabel} · ${targetUniDisplay}).`,
+                state: 'completed',
+                statusLabel: lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée',
+              },
+              {
+                num: 2,
+                title:
+                  lang === 'en'
+                    ? 'University Course Selection'
+                    : lang === 'pt'
+                    ? 'Escolha do Curso Universitário'
+                    : 'Choix du cours universitaire',
+                desc: s2Done && selectedCourse
+                  ? `${selectedCourse.title} — ${selectedCourse.university_name} (${selectedCourse.region}).`
+                  : lang === 'en'
+                  ? 'Select a Portuguese course at your partner university or another available Brazilian city to reserve your seat.'
+                  : lang === 'pt'
+                  ? 'Selecione um curso de português na sua universidade parceira ou em outra cidade disponível para reservar sua vaga.'
+                  : 'Sélectionnez un programme de portugais dans votre université partenaire ou une autre ville disponible pour réserver votre place.',
+                state: s2Done ? 'completed' : 'active',
+                statusLabel: s2Done
+                  ? lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée'
+                  : lang === 'en' ? 'Action required' : lang === 'pt' ? 'Ação necessária' : 'En cours',
+                actionLabel: !s2Done
+                  ? lang === 'en' ? 'Choose a course' : lang === 'pt' ? 'Escolher curso' : 'Choisir mon cours'
+                  : undefined,
+                onAction: !s2Done ? () => setActiveTab('courses') : undefined,
+              },
+              {
+                num: 3,
+                title:
+                  lang === 'en'
+                    ? 'Tuition Payment & Official Enrollment Letter'
+                    : lang === 'pt'
+                    ? 'Pagamento e Declaração Oficial de Matrícula'
+                    : 'Règlement et attestation officielle',
+                desc: s3Done
+                  ? isFullyPaid
+                    ? lang === 'en'
+                      ? `Full tuition confirmed (${formatMoney(totalPaid)}). Your official documents and course access are unlocked.`
+                      : lang === 'pt'
+                      ? `Mensalidade integral confirmada (${formatMoney(totalPaid)}). Documentos oficiais e acesso ao curso liberados.`
+                      : `Scolarité intégralement réglée (${formatMoney(totalPaid)}). Vos attestations officielles et supports de cours sont débloqués.`
+                    : lang === 'en'
+                    ? `${paidInstallmentsCount}/3 installments confirmed (${formatMoney(totalPaid)}). Course access and enrollment letter are active.`
+                    : lang === 'pt'
+                    ? `${paidInstallmentsCount}/3 parcelas confirmadas (${formatMoney(totalPaid)}). Acesso ao curso e declaração liberados.`
+                    : `${paidInstallmentsCount}/3 tranches confirmées (${formatMoney(totalPaid)}). Votre accès aux cours et vos attestations sont actifs.`
+                  : s2Done
+                  ? lang === 'en'
+                    ? 'Pay in full or in 3 monthly installments by card, bank transfer, or Mobile Money to confirm your seat and generate your official letter.'
+                    : lang === 'pt'
+                    ? 'Pague à vista ou em 3 parcelas por cartão, transferência ou Mobile Money para confirmar sua vaga e emitir sua declaração oficial.'
+                    : 'Réglez comptant ou en 3 tranches (carte, virement ou Mobile Money) pour confirmer votre place et générer votre attestation officielle.'
+                  : lang === 'en'
+                  ? 'Unlocks as soon as you select your university course.'
+                  : lang === 'pt'
+                  ? 'Liberado assim que você selecionar seu curso universitário.'
+                  : 'Débloqué dès que vous aurez sélectionné votre cours universitaire.',
+                meta:
+                  s2Done && !s3Done && reservationSecondsLeft !== null && reservationSecondsLeft > 0
+                    ? lang === 'en'
+                      ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
+                      : lang === 'pt'
+                      ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                      : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`
+                    : undefined,
+                state: s3Done ? 'completed' : s2Done ? 'active' : 'pending',
+                statusLabel: s3Done
+                  ? isFullyPaid
+                    ? lang === 'en' ? 'Fully paid' : lang === 'pt' ? 'Quitado' : 'Réglé'
+                    : `${paidInstallmentsCount}/3`
+                  : s2Done
+                  ? lang === 'en' ? 'Payment due' : lang === 'pt' ? 'Aguardando pagamento' : 'En cours'
+                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+                actionLabel: s2Done && !s3Done
+                  ? lang === 'en' ? 'Proceed to payment' : lang === 'pt' ? 'Ir para pagamento' : 'Procéder au paiement'
+                  : s3Done && !isFullyPaid
+                  ? lang === 'en' ? 'Manage installments' : lang === 'pt' ? 'Ver parcelas' : 'Voir mes échéances'
+                  : undefined,
+                onAction:
+                  (s2Done && !s3Done) || (s3Done && !isFullyPaid)
+                    ? () => setActiveTab('payments')
+                    : undefined,
+              },
+              {
+                num: 4,
+                title:
+                  lang === 'en'
+                    ? 'Classes, Course Materials & Attendance'
+                    : lang === 'pt'
+                    ? 'Aulas, Materiais e Frequência'
+                    : 'Début des cours, supports et assiduité',
+                desc: s3Done
+                  ? lang === 'en'
+                    ? `Live attendance: ${attendanceRate}% (${unjustifiedAbsences} unjustified absence(s)). Maximum allowed by the school: 4 hours.`
+                    : lang === 'pt'
+                    ? `Frequência atual: ${attendanceRate}% (${unjustifiedAbsences} falta(s) não justificada(s)). Limite máximo definido pela escola: 4 horas.`
+                    : `Assiduité actuelle : ${attendanceRate} % (${unjustifiedAbsences} absence(s) non justifiée(s)). Limite maximale définie par l’école : 4 heures.`
+                  : lang === 'en'
+                  ? 'Access your PDF/audio materials, live class link, and timetable once your first payment is confirmed.'
+                  : lang === 'pt'
+                  ? 'Acesse seus materiais PDF/áudio, link de aula online e horários assim que o primeiro pagamento for confirmado.'
+                  : 'Accédez à vos supports PDF/audio, votre lien de visioconférence et votre emploi du temps dès validation du premier règlement.',
+                state: s4Done ? 'completed' : s3Done ? 'active' : 'pending',
+                statusLabel: s4Done
+                  ? lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée'
+                  : s3Done
+                  ? lang === 'en' ? 'In progress' : lang === 'pt' ? 'Em andamento' : 'En cours'
+                  : lang === 'en' ? 'After payment' : lang === 'pt' ? 'Após pagamento' : 'Après paiement',
+                actionLabel: s3Done
+                  ? lang === 'en' ? 'Open my course' : lang === 'pt' ? 'Acessar curso' : 'Accéder à mon cours'
+                  : undefined,
+                onAction: s3Done ? () => setActiveTab('courses') : undefined,
+              },
+              {
+                num: 5,
+                title:
+                  lang === 'en'
+                    ? `Exams & ${levelCodeLabel} Validation`
+                    : lang === 'pt'
+                    ? `Provas e Validação do ${levelCodeLabel}`
+                    : `Examens et validation du niveau ${levelCodeLabel}`,
+                desc:
+                  avgScore !== null
+                    ? lang === 'en'
+                      ? `Current average: ${avgScore.toFixed(2)} / 20. Passing threshold defined by the school: 14 / 20.`
+                      : lang === 'pt'
+                      ? `Média atual: ${avgScore.toFixed(2)} / 20. Nota mínima definida pela escola: 14 / 20.`
+                      : `Moyenne actuelle : ${avgScore.toFixed(2)} / 20. Seuil de réussite défini par l’école : 14 / 20.`
+                    : lang === 'en'
+                    ? 'Regular class assessments. A minimum average of 14/20 defined by the school is required to validate the level.'
+                    : lang === 'pt'
+                    ? 'Avaliações regulares em aula. Média mínima de 14/20 definida pela escola para validar o nível.'
+                    : 'Évaluations régulières en classe. Une moyenne minimale de 14/20 définie par l’école est requise pour valider le niveau.',
+                state: s5Done ? 'completed' : s3Done && !s4Done ? 'pending' : 'pending',
+                statusLabel: s5Done
+                  ? lang === 'en' ? 'Validated' : lang === 'pt' ? 'Validado' : 'Validée'
+                  : avgScore !== null
+                  ? `${avgScore.toFixed(1)} / 20`
+                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+              },
+              {
+                num: 6,
+                title:
+                  lang === 'en'
+                    ? `Official Certificate, Visa & Progression to ${nextLevelCode}`
+                    : lang === 'pt'
+                    ? `Certificado Oficial, Visto e Progressão para ${nextLevelCode}`
+                    : `Certificat officiel, visa et passage vers ${nextLevelCode}`,
+                desc: s6Done
+                  ? lang === 'en'
+                    ? `Official certificate issued${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Ready for ${nextLevelCode} or university admission.`
+                    : lang === 'pt'
+                    ? `Certificado oficial emitido${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Pronto para o ${nextLevelCode} ou ingresso universitário.`
+                    : `Certificat officiel délivré${latestEnrollment?.certificate_code ? ` (${latestEnrollment.certificate_code})` : ''}. Vous pouvez poursuivre vers ${nextLevelCode}.`
+                  : lang === 'en'
+                  ? 'Download your consular enrollment documents and, after validating your exams, your official certificate to continue to the next level.'
+                  : lang === 'pt'
+                  ? 'Baixe seus documentos consulares de matrícula e, após aprovação nas provas, seu certificado oficial para avançar ao próximo nível.'
+                  : 'Téléchargez vos attestations consulaires et, après validation des examens, votre certificat officiel pour poursuivre vers le niveau supérieur.',
+                state: s6Done ? 'completed' : hasOfficialDocs || s5Done ? 'active' : 'pending',
+                statusLabel: s6Done
+                  ? lang === 'en' ? 'Issued' : lang === 'pt' ? 'Emitido' : 'Délivré'
+                  : hasOfficialDocs
+                  ? lang === 'en' ? 'Documents ready' : lang === 'pt' ? 'Documentos prontos' : 'Documents prêts'
+                  : lang === 'en' ? 'Upcoming' : lang === 'pt' ? 'Em breve' : 'À venir',
+                actionLabel: hasOfficialDocs || s6Done
+                  ? lang === 'en' ? 'View documents' : lang === 'pt' ? 'Ver documentos' : 'Voir mes documents'
+                  : undefined,
+                onAction: hasOfficialDocs || s6Done ? () => setActiveTab('visa') : undefined,
+              },
+            ];
+
+            const completedCount = journeySteps.filter((s) => s.state === 'completed').length;
+            const progressPercent = Math.round((completedCount / journeySteps.length) * 100);
+            const currentStep = journeySteps.find((s) => s.state === 'active') || journeySteps[journeySteps.length - 1];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {/* En-tête directement sur le fond */}
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    {pt.journeyTabTitle}
+                  </h2>
+                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                    {pt.journeyTabLead}
                   </p>
                 </div>
 
-                {/* Étape 2 : Paiement (Niveau réel) */}
-                <div className={`portal-journey-step ${step2Done ? 'completed' : 'active'}`} style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className={`portal-step-pill ${step2Done ? 'completed' : 'active'}`}>
-                      {step2Done ? <i className="fa-solid fa-check"></i> : '2'}
-                    </span>
-                    <strong style={{ fontSize: '0.92rem' }}>
-                      {lang === 'en'
-                        ? `Step 2: Payment (${formationTitle})`
-                        : lang === 'pt'
-                        ? `Etapa 2: Pagamento (${formationTitle})`
-                        : `Étape 2 : Règlement (${formationTitle})`}
-                    </strong>
-                    <span
-                      className={step2Done ? 'portal-status-tag' : 'portal-badge-pending-tag'}
-                      style={{ marginLeft: 'auto' }}
-                    >
-                      {isFullyPaid
-                        ? lang === 'en' ? 'Fully Paid' : lang === 'pt' ? 'Quitado' : 'Intégralement réglé'
-                        : step2Done
-                        ? lang === 'en' ? `${paidInstallmentsCount}/3 Paid` : lang === 'pt' ? `${paidInstallmentsCount}/3 Pagas` : `${paidInstallmentsCount}/3 Tranches payées`
-                        : pt.j2Tag}
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#475569', margin: 0 }}>
-                    {isFullyPaid
-                      ? lang === 'en'
-                        ? 'Tuition fully confirmed.'
-                        : lang === 'pt'
-                        ? 'Mensalidade totalmente confirmada.'
-                        : 'Scolarité entièrement confirmée.'
-                      : step2Done
-                      ? lang === 'en'
-                        ? `${paidInstallmentsCount}/3 installments confirmed.`
-                        : lang === 'pt'
-                        ? `${paidInstallmentsCount}/3 parcelas confirmadas.`
-                        : `${paidInstallmentsCount}/3 tranches confirmées.`
-                      : pt.j2Desc}
-                  </p>
-                </div>
-
-                {/* Étape 3 : Cours & Assiduité */}
-                <div className={`portal-journey-step ${step3Done ? 'completed' : step3Active ? 'active' : ''}`} style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className={`portal-step-pill ${step3Done ? 'completed' : step3Active ? 'active' : 'pending'}`}>
-                      {step3Done ? <i className="fa-solid fa-check"></i> : '3'}
-                    </span>
-                    <strong style={{ fontSize: '0.92rem' }}>{pt.j3Title}</strong>
-                    <span
-                      className={step3Done ? 'portal-status-tag' : step3Active ? 'portal-badge-pending-tag' : ''}
-                      style={step3Done || step3Active ? { marginLeft: 'auto' } : { fontSize: '0.74rem', color: '#94a3b8', marginLeft: 'auto' }}
-                    >
-                      {step3Done
-                        ? lang === 'en' ? 'Completed' : lang === 'pt' ? 'Concluída' : 'Validée'
-                        : step3Active
-                        ? lang === 'en' ? 'In Progress' : lang === 'pt' ? 'Em andamento' : 'En cours'
-                        : pt.j3Tag}
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: step3Active || step3Done ? '#475569' : '#64748b', margin: 0 }}>
-                    {pt.j3Desc}
-                  </p>
-                </div>
-
-                {/* Étape 4 : Examens & Validation du niveau réel */}
-                <div className={`portal-journey-step ${step4Done ? 'completed' : ''}`} style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className={`portal-step-pill ${step4Done ? 'completed' : 'pending'}`}>
-                      {step4Done ? <i className="fa-solid fa-check"></i> : '4'}
-                    </span>
-                    <strong style={{ fontSize: '0.92rem' }}>
-                      {lang === 'en'
-                        ? `Step 4: Class Exams & ${levelCodeLabel} Validation`
-                        : lang === 'pt'
-                        ? `Etapa 4: Provas & Validação do ${levelCodeLabel}`
-                        : `Étape 4 : Examens en Classe & Validation du ${levelCodeLabel}`}
-                    </strong>
-                    <span
-                      className={step4Done ? 'portal-status-tag' : ''}
-                      style={step4Done ? { marginLeft: 'auto' } : { fontSize: '0.74rem', color: '#94a3b8', marginLeft: 'auto' }}
-                    >
-                      {step4Done ? (lang === 'en' ? 'Validated' : lang === 'pt' ? 'Validado' : 'Validée') : pt.j4Tag}
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>
-                    {pt.j4Desc}
-                  </p>
-                </div>
-
-                {/* Étape 5 : Passage au niveau suivant */}
-                <div className={`portal-journey-step ${step5Done ? 'completed' : ''}`} style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className={`portal-step-pill ${step5Done ? 'completed' : 'pending'}`}>
-                      {step5Done ? <i className="fa-solid fa-check"></i> : '5'}
-                    </span>
-                    <strong style={{ fontSize: '0.92rem' }}>
-                      {lang === 'en'
-                        ? `Step 5: Progression to ${nextLevelCode}`
-                        : lang === 'pt'
-                        ? `Etapa 5: Progressão para ${nextLevelCode}`
-                        : `Étape 5 : Réinscription et Passage vers ${nextLevelCode}`}
-                    </strong>
-                    <span style={{ fontSize: '0.74rem', color: '#94a3b8', marginLeft: 'auto' }}>{pt.j5Tag}</span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>
-                    {pt.j5Desc}
-                  </p>
-                </div>
-
-                {/* Étape 6 : Règlement Final & Procédure de Visa */}
-                <div className={`portal-journey-step ${step6Done ? 'completed' : step6Active ? 'active' : ''}`} style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                    <span className={`portal-step-pill ${step6Done ? 'completed' : step6Active ? 'active' : 'pending'}`}>
-                      {step6Done ? <i className="fa-solid fa-check"></i> : '6'}
-                    </span>
-                    <strong style={{ fontSize: '0.92rem' }}>{pt.j6Title}</strong>
-                    <span
-                      className={step6Done ? 'portal-status-tag' : step6Active ? 'portal-badge-pending-tag' : ''}
-                      style={step6Done || step6Active ? { marginLeft: 'auto' } : { fontSize: '0.74rem', color: '#94a3b8', marginLeft: 'auto' }}
-                    >
-                      {step6Done
-                        ? lang === 'en' ? 'Visa Granted' : lang === 'pt' ? 'Visto Aprovado' : 'Visa Accordé'
-                        : hasOfficialDocs
-                        ? lang === 'en' ? 'Documents Issued' : lang === 'pt' ? 'Documentos Emitidos' : 'Documents délivrés'
-                        : step6Active
-                        ? lang === 'en' ? 'In Progress' : lang === 'pt' ? 'Em andamento' : 'En cours'
-                        : pt.j6Tag}
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: step6Active || step6Done ? '#475569' : '#64748b', margin: 0 }}>
-                    {pt.j6Desc}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ONGLET 4 : PAYMENTS */}
-          {activeTab === 'payments' && (
-            <div className="portal-section-card">
-              <h3 className="portal-section-card-title">
-                <i className="fa-solid fa-credit-card"></i>
-                <span>{pt.payTabTitle}</span>
-              </h3>
-
-              {/* BLOC 1 : FRAIS DE SERVICE (Plateforme & Démarches) */}
-              {serviceFee > 0 && (
-                <div
+                {/* Barre de progression globale façon Coursera */}
+                <section
                   style={{
-                    marginBottom: '1.75rem',
-                    padding: '1.15rem 1.25rem',
-                    borderRadius: '14px',
-                    border: serviceFeePaid ? '1.5px solid #10b981' : '1.5px solid #2563eb',
-                    background: serviceFeePaid ? '#f0fdf4' : '#eff6ff',
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    padding: '1.25rem 1.5rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
+                      marginBottom: '0.9rem',
+                    }}
+                  >
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '24px',
-                            height: '24px',
-                            borderRadius: '50%',
-                            background: serviceFeePaid ? '#059669' : '#2563eb',
-                            color: '#ffffff',
-                            fontSize: '0.75rem',
-                            fontWeight: 800,
-                          }}
-                        >
-                          1
+                      <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                        {completedCount} / {journeySteps.length}{' '}
+                        {lang === 'en' ? 'steps completed' : lang === 'pt' ? 'etapas concluídas' : 'étapes validées'}
+                        <span style={{ color: '#64748b', fontWeight: 500, marginLeft: '0.5rem' }}>
+                          ({progressPercent} %)
                         </span>
-                        <strong style={{ fontSize: '0.96rem', color: '#0f172a' }}>
-                          {lang === 'en'
-                            ? 'Service & Registration Fees (Platform & Visa Procedures)'
-                            : lang === 'pt'
-                            ? 'Taxa de Serviço e Matrícula (Plataforma & Trâmites)'
-                            : '1. Frais de Service & Inscription (Plateforme & Démarches)'}
-                        </strong>
-                        {serviceFeePaid ? (
-                          <span className="portal-status-tag" style={{ background: '#d1fae5', color: '#065f46' }}>
-                            <i className="fa-solid fa-check"></i> {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payé'}
-                          </span>
-                        ) : (
-                          <span className="portal-badge-pending-tag">
-                            {lang === 'en' ? 'Required' : lang === 'pt' ? 'Obrigatório' : 'À régler'}
-                          </span>
-                        )}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-                        {serviceFeePaid && serviceFeePaidAt
-                          ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglé le'} ${serviceFeePaidAt} — ${lang === 'en' ? 'Platform access, admission file & consular support.' : lang === 'pt' ? 'Acesso à plataforma, processo de matrícula e suporte consular.' : 'Accès plateforme, ouverture du dossier et accompagnement des démarches.'}`
-                          : lang === 'en'
-                          ? 'Covers platform access, official registration file creation, and administrative procedures (one-time payment).'
-                          : lang === 'pt'
-                          ? 'Cobre o acesso à plataforma, abertura do processo oficial e trâmites administrativos (pagamento único).'
-                          : 'Inclut les frais de plateforme, l’ouverture officielle du dossier d’inscription et les démarches administratives (règlement unique).'}
-                      </div>
+                      {currentStep && currentStep.state === 'active' && (
+                        <div style={{ fontSize: '0.84rem', color: '#64748b', marginTop: '3px' }}>
+                          {lang === 'en' ? 'Next step:' : lang === 'pt' ? 'Próxima etapa:' : 'Étape en cours :'}{' '}
+                          <strong style={{ color: '#0f172a' }}>{currentStep.title}</strong>
+                        </div>
+                      )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 850, color: serviceFeePaid ? '#065f46' : '#1e3a8a' }}>
-                        {formatMoney(serviceFee)}
-                      </div>
-                      {!serviceFeePaid && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
-                          <button
-                            type="button"
-                            className="portal-action-btn"
-                            style={{ background: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', whiteSpace: 'nowrap' }}
-                            disabled={isProcessingStripe}
-                            onClick={() =>
-                              handleStripePayment(
-                                serviceFee,
-                                lang === 'en'
-                                  ? `Service Fees — ${formationTitle}`
-                                  : lang === 'pt'
-                                  ? `Taxa de Serviço — ${formationTitle}`
-                                  : `Frais de Service & Démarches — ${formationTitle}`,
-                                currencyCode,
-                                'service_fee'
-                              )
-                            }
-                          >
-                            <span>
-                              {isProcessingStripe
-                                ? pt.stripeLoading
-                                : lang === 'en'
-                                ? `Pay ${formatMoney(serviceFee)}`
-                                : lang === 'pt'
-                                ? `Pagar ${formatMoney(serviceFee)}`
-                                : `Payer ${formatMoney(serviceFee)}`}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openAltPaymentModal(
-                                serviceFee,
-                                lang === 'en'
-                                  ? `Service Fees — ${formationTitle}`
-                                  : lang === 'pt'
-                                  ? `Taxa de Serviço — ${formationTitle}`
-                                  : `Frais de Service & Démarches — ${formationTitle}`,
-                                currencyCode,
-                                'service_fee'
-                              )
-                            }
+                    {currentStep?.actionLabel && currentStep.onAction && (
+                      <button
+                        type="button"
+                        onClick={currentStep.onAction}
+                        style={{
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0.6rem 1.2rem',
+                          fontSize: '0.85rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                        }}
+                      >
+                        <span>{currentStep.actionLabel}</span>
+                        <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.76rem' }}></i>
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ height: '8px', borderRadius: '999px', background: '#e2e8f0', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${progressPercent}%`,
+                        height: '100%',
+                        borderRadius: '999px',
+                        background: progressPercent === 100 ? '#059669' : '#0056d2',
+                        transition: 'width 0.3s ease',
+                      }}
+                    />
+                  </div>
+                </section>
+
+                {/* Liste unique des 6 étapes séparées par de fins filets (style modules Coursera, zéro carte dans carte) */}
+                <section
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {journeySteps.map((step, idx) => {
+                    const isCompleted = step.state === 'completed';
+                    const isActive = step.state === 'active';
+
+                    return (
+                      <div
+                        key={step.num}
+                        style={{
+                          padding: '1.25rem 1.5rem',
+                          borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '1rem',
+                          background: isActive ? '#f8fafc' : '#ffffff',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', flex: '1 1 380px', minWidth: 0 }}>
+                          {/* Indicateur d'étape sobre */}
+                          <span
                             style={{
-                              background: 'none',
-                              border: 'none',
-                              padding: '0.15rem 0.25rem',
-                              fontSize: '0.78rem',
-                              fontWeight: 600,
-                              color: '#1e40af',
-                              textDecoration: 'underline',
-                              cursor: 'pointer',
+                              width: '30px',
+                              height: '30px',
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              marginTop: '1px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              background: isCompleted ? '#059669' : isActive ? '#0056d2' : '#f1f5f9',
+                              color: isCompleted || isActive ? '#ffffff' : '#64748b',
                             }}
                           >
-                            {altMethodLabel}
-                          </button>
+                            {isCompleted ? <i className="fa-solid fa-check"></i> : step.num}
+                          </span>
+
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '0.96rem', fontWeight: 700, color: step.state === 'pending' ? '#475569' : '#0f172a' }}>
+                              {step.title}
+                            </div>
+                            <p style={{ margin: '0.3rem 0 0', fontSize: '0.84rem', color: '#64748b', lineHeight: 1.55 }}>
+                              {step.desc}
+                            </p>
+                            {step.meta && (
+                              <div style={{ marginTop: '0.45rem', fontSize: '0.8rem', fontWeight: 600, color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <i className="fa-regular fa-hourglass-half"></i>
+                                <span>{step.meta}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
+                          <span
+                            style={{
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              color: isCompleted ? '#059669' : isActive ? '#0056d2' : '#94a3b8',
+                            }}
+                          >
+                            {step.statusLabel}
+                          </span>
+
+                          {step.actionLabel && step.onAction && (
+                            <button
+                              type="button"
+                              onClick={step.onAction}
+                              style={{
+                                background: isActive ? '#0056d2' : '#ffffff',
+                                color: isActive ? '#ffffff' : '#0f172a',
+                                border: isActive ? 'none' : '1px solid #cbd5e1',
+                                borderRadius: '8px',
+                                padding: '0.48rem 0.95rem',
+                                fontSize: '0.8rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {step.actionLabel}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              </div>
+            );
+          })()}
+
+          {/* ONGLET 4 : PAYMENTS — Design épuré type Coursera Checkout */}
+          {activeTab === 'payments' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+              {/* En-tête directement sur le fond (zéro carte conteneur) */}
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  {pt.payTabTitle}
+                </h2>
+                <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                  {!hasSelectedCourse
+                    ? lang === 'en'
+                      ? 'Select a program first to view your tuition schedule and unlock payment.'
+                      : lang === 'pt'
+                      ? 'Selecione um programa primeiro para ver o plano de pagamento.'
+                      : 'Sélectionnez d’abord un programme pour consulter votre échéancier et régler votre inscription.'
+                    : lang === 'en'
+                    ? 'Complete your service fee and choose how you would like to pay your tuition.'
+                    : lang === 'pt'
+                    ? 'Conclua a taxa de serviço e escolha como deseja pagar sua mensalidade.'
+                    : 'Réglez vos frais de service et choisissez votre mode de paiement pour la scolarité.'}
+                </p>
+              </div>
+
+              {!hasSelectedCourse ? (
+                <div
+                  style={{
+                    padding: '2.5rem 1.75rem',
+                    borderRadius: '12px',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    textAlign: 'center',
+                    maxWidth: '520px',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '12px',
+                      background: '#f1f5f9',
+                      color: '#334155',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.2rem',
+                      margin: '0 auto 1rem',
+                    }}
+                  >
+                    <i className="fa-solid fa-graduation-cap"></i>
+                  </div>
+                  <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.08rem', fontWeight: 700, color: '#0f172a' }}>
+                    {lang === 'en'
+                      ? 'Select your course before proceeding to payment'
+                      : lang === 'pt'
+                      ? 'Selecione seu curso antes de prosseguir para o pagamento'
+                      : 'Sélectionnez votre cours avant de procéder au paiement'}
+                  </h3>
+                  <p style={{ margin: '0 0 1.35rem', fontSize: '0.88rem', color: '#64748b', lineHeight: 1.55 }}>
+                    {lang === 'en'
+                      ? 'Tuition fees depend on the course and partner university you choose.'
+                      : lang === 'pt'
+                      ? 'O valor do curso depende da universidade parceira e do programa escolhido.'
+                      : 'Le tarif dépend du cours et de l’université partenaire que vous choisissez.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('courses')}
+                    style={{
+                      background: '#0056d2',
+                      color: '#ffffff',
+                      padding: '0.68rem 1.4rem',
+                      borderRadius: '8px',
+                      fontWeight: 700,
+                      fontSize: '0.88rem',
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lang === 'en'
+                      ? 'Browse Courses'
+                      : lang === 'pt'
+                      ? 'Ver Cursos'
+                      : 'Choisir mon cours'}
+                  </button>
+                </div>
+              ) : latestEnrollment?.previous_level_approval_status === 'pending' ||
+                latestEnrollment?.previous_level_approval_status === 'rejected' ? (
+                <div
+                  style={{
+                    padding: '2.25rem 1.75rem',
+                    borderRadius: '12px',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    maxWidth: '580px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.85rem' }}>
+                    <div
+                      style={{
+                        width: '44px',
+                        height: '44px',
+                        borderRadius: '10px',
+                        background: latestEnrollment.previous_level_approval_status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                        color: latestEnrollment.previous_level_approval_status === 'rejected' ? '#dc2626' : '#b45309',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.15rem',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <i
+                        className={`fa-solid ${
+                          latestEnrollment.previous_level_approval_status === 'rejected'
+                            ? 'fa-circle-xmark'
+                            : 'fa-hourglass-half'
+                        }`}
+                      ></i>
+                    </div>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#0f172a' }}>
+                        {latestEnrollment.previous_level_approval_status === 'rejected'
+                          ? lang === 'en'
+                            ? 'Previous level proof not validated'
+                            : lang === 'pt'
+                            ? 'Comprovante de nível não validado'
+                            : 'Justificatif de niveau précédent non validé'
+                          : lang === 'en'
+                          ? 'Awaiting school verification'
+                          : lang === 'pt'
+                          ? 'Aguardando validação da escola'
+                          : 'Justificatif en cours de vérification par l’école'}
+                      </h3>
+                      {selectedCourse && (
+                        <div style={{ fontSize: '0.83rem', color: '#64748b', marginTop: '2px' }}>
+                          {selectedCourse.title} · {selectedCourse.university_name}
                         </div>
                       )}
                     </div>
                   </div>
+
+                  <p style={{ margin: '0 0 1.15rem', fontSize: '0.88rem', color: '#475569', lineHeight: 1.55 }}>
+                    {latestEnrollment.previous_level_approval_status === 'rejected'
+                      ? latestEnrollment.previous_level_rejection_reason ||
+                        (lang === 'en'
+                          ? 'Your submitted document could not be validated. Please upload a clear official certificate or select a lower level.'
+                          : lang === 'pt'
+                          ? 'Seu documento não pôde ser validado. Envie um novo comprovante ou escolha outro nível.'
+                          : 'Votre justificatif n’a pas pu être validé par l’école. Veuillez soumettre un nouveau document ou choisir un autre niveau.')
+                      : lang === 'en'
+                      ? 'The school is reviewing your previous level certificate. As soon as it is approved, you will be notified and payment will unlock automatically.'
+                      : lang === 'pt'
+                      ? 'A escola está analisando seu certificado do nível anterior. Assim que for aprovado, você será notificado e o pagamento será liberado.'
+                      : 'L’école vérifie actuellement votre justificatif de niveau précédent. Dès validation par l’équipe, vous recevrez une notification et vous pourrez poursuivre vers le paiement.'}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('courses')}
+                    style={{
+                      background: '#0056d2',
+                      color: '#ffffff',
+                      padding: '0.62rem 1.25rem',
+                      borderRadius: '8px',
+                      fontWeight: 700,
+                      fontSize: '0.85rem',
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {latestEnrollment.previous_level_approval_status === 'rejected'
+                      ? lang === 'en' ? 'Submit a new document' : lang === 'pt' ? 'Enviar novo comprovante' : 'Soumettre un nouveau justificatif'
+                      : lang === 'en' ? 'Back to courses' : lang === 'pt' ? 'Voltar aos cursos' : 'Retour à Mes Cours'}
+                  </button>
                 </div>
+              ) : (
+                (() => {
+                  const summaryCover = selectedCourse?.cover_image_url || null;
+
+                  const installmentsList = [
+                    {
+                      key: 'inst1',
+                      title: pt.inst1Title,
+                      amount: inst1Amount,
+                      status: inst1Status,
+                      canPay: inst1Status !== 'paid',
+                      dueText:
+                        inst1Status === 'paid' && rawInstallments[0]?.paid_at
+                          ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglée le'} ${rawInstallments[0].paid_at}`
+                          : pt.inst1Due,
+                      desc: pt.inst1Desc,
+                      actionLabel: payInst1ActionText,
+                    },
+                    {
+                      key: 'inst2',
+                      title: pt.inst2Title,
+                      amount: inst2Amount,
+                      status: inst2Status,
+                      canPay: inst1Status === 'paid' && inst2Status !== 'paid',
+                      dueText: pt.inst2Due,
+                      desc: pt.inst2Desc,
+                      actionLabel:
+                        lang === 'en'
+                          ? `Pay ${formatMoney(inst2Amount)}`
+                          : lang === 'pt'
+                          ? `Pagar ${formatMoney(inst2Amount)}`
+                          : `Payer ${formatMoney(inst2Amount)}`,
+                    },
+                    {
+                      key: 'inst3',
+                      title: pt.inst3Title,
+                      amount: inst3Amount,
+                      status: inst3Status,
+                      canPay: inst2Status === 'paid' && inst3Status !== 'paid',
+                      dueText: pt.inst3Due,
+                      desc:
+                        lang === 'en'
+                          ? `Final balance for ${formationTitle}.`
+                          : lang === 'pt'
+                          ? `Saldo final do curso ${formationTitle}.`
+                          : `Solde final de la formation ${formationTitle}.`,
+                      actionLabel:
+                        lang === 'en'
+                          ? `Pay ${formatMoney(inst3Amount)}`
+                          : lang === 'pt'
+                          ? `Pagar ${formatMoney(inst3Amount)}`
+                          : `Payer ${formatMoney(inst3Amount)}`,
+                    },
+                  ];
+
+                  return (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '1.5rem',
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      {/* COLONNE PRINCIPALE : Étapes de paiement */}
+                      <div style={{ flex: '1 1 500px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                        {/* ÉTAPE 1 : Frais de service & inscription */}
+                        {serviceFee > 0 && (
+                          <section
+                            style={{
+                              background: '#ffffff',
+                              borderRadius: '12px',
+                              border: '1px solid #e2e8f0',
+                              padding: '1.35rem 1.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                              <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: '#0f172a' }}>
+                                {lang === 'en'
+                                  ? '1. Service & Registration Fees'
+                                  : lang === 'pt'
+                                  ? '1. Taxa de Serviço e Matrícula'
+                                  : '1. Frais de service et d’inscription'}
+                              </h3>
+                              <span
+                                style={{
+                                  fontSize: '0.8rem',
+                                  fontWeight: 600,
+                                  color: serviceFeePaid ? '#059669' : '#64748b',
+                                }}
+                              >
+                                {serviceFeePaid ? (
+                                  <>
+                                    <i className="fa-solid fa-circle-check" style={{ marginRight: '5px' }}></i>
+                                    {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payé'}
+                                  </>
+                                ) : (
+                                  lang === 'en' ? 'Due now' : lang === 'pt' ? 'Pendente' : 'À régler'
+                                )}
+                              </span>
+                            </div>
+
+                            <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: '#64748b', lineHeight: 1.5 }}>
+                              {serviceFeePaid && serviceFeePaidAt
+                                ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglé le'} ${serviceFeePaidAt} — ${lang === 'en' ? 'Platform access, admission file & consular support.' : lang === 'pt' ? 'Acesso à plataforma, matrícula e suporte consular.' : 'Accès plateforme, ouverture du dossier et démarches administratives.'}`
+                                : lang === 'en'
+                                ? 'Covers platform access, official registration file creation, and administrative procedures (one-time fee).'
+                                : lang === 'pt'
+                                ? 'Cobre o acesso à plataforma, abertura do processo oficial e trâmites administrativos (pagamento único).'
+                                : 'Inclut l’accès plateforme, l’ouverture officielle du dossier d’inscription et les démarches administratives (règlement unique).'}
+                            </p>
+
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: '0.85rem',
+                                paddingTop: '0.95rem',
+                                borderTop: '1px solid #f1f5f9',
+                              }}
+                            >
+                              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: serviceFeePaid ? '#059669' : '#0f172a' }}>
+                                {formatMoney(serviceFee)}
+                              </span>
+
+                              {!serviceFeePaid && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openAltPaymentModal(
+                                        serviceFee,
+                                        lang === 'en'
+                                          ? `Service Fees — ${formationTitle}`
+                                          : lang === 'pt'
+                                          ? `Taxa de Serviço — ${formationTitle}`
+                                          : `Frais de Service & Démarches — ${formationTitle}`,
+                                        currencyCode,
+                                        'service_fee'
+                                      )
+                                    }
+                                    style={{
+                                      background: 'transparent',
+                                      border: 'none',
+                                      padding: '0.4rem 0.2rem',
+                                      fontSize: '0.82rem',
+                                      fontWeight: 600,
+                                      color: '#475569',
+                                      cursor: 'pointer',
+                                      textDecoration: 'underline',
+                                    }}
+                                  >
+                                    {altMethodLabel}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isProcessingStripe}
+                                    onClick={() =>
+                                      handleStripePayment(
+                                        serviceFee,
+                                        lang === 'en'
+                                          ? `Service Fees — ${formationTitle}`
+                                          : lang === 'pt'
+                                          ? `Taxa de Serviço — ${formationTitle}`
+                                          : `Frais de Service & Démarches — ${formationTitle}`,
+                                        currencyCode,
+                                        'service_fee'
+                                      )
+                                    }
+                                    style={{
+                                      background: '#0056d2',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '8px',
+                                      padding: '0.6rem 1.2rem',
+                                      fontSize: '0.85rem',
+                                      fontWeight: 700,
+                                      cursor: isProcessingStripe ? 'default' : 'pointer',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {isProcessingStripe
+                                      ? pt.stripeLoading
+                                      : lang === 'en'
+                                      ? `Pay ${formatMoney(serviceFee)}`
+                                      : lang === 'pt'
+                                      ? `Pagar ${formatMoney(serviceFee)}`
+                                      : `Payer ${formatMoney(serviceFee)}`}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </section>
+                        )}
+
+                        {/* ÉTAPE 2 : Frais de scolarité */}
+                        <section
+                          style={{
+                            background: '#ffffff',
+                            borderRadius: '12px',
+                            border: '1px solid #e2e8f0',
+                            padding: '1.35rem 1.5rem',
+                          }}
+                        >
+                          <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.02rem', fontWeight: 700, color: '#0f172a' }}>
+                            {lang === 'en'
+                              ? '2. Tuition Fees'
+                              : lang === 'pt'
+                              ? '2. Mensalidades / Ensino'
+                              : '2. Frais de scolarité'}
+                          </h3>
+                          <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: '#64748b' }}>
+                            {pt.payModeLabel}
+                          </p>
+
+                          {/* Sélecteur sobre style Coursera (boutons radio neutres) */}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                            <button
+                              type="button"
+                              disabled={lockedPlan === 'installments'}
+                              onClick={() => {
+                                if (lockedPlan !== 'installments') setPaymentPlanChoice('full');
+                              }}
+                              style={{
+                                textAlign: 'left',
+                                padding: '0.95rem 1.05rem',
+                                borderRadius: '10px',
+                                border: effectivePaymentPlan === 'full' ? '1.5px solid #0056d2' : '1px solid #e2e8f0',
+                                background: lockedPlan === 'installments' ? '#f8fafc' : '#ffffff',
+                                opacity: lockedPlan === 'installments' ? 0.5 : 1,
+                                cursor: lockedPlan === 'installments' ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', fontWeight: 700, color: '#0f172a' }}>
+                                  <span
+                                    style={{
+                                      width: '16px',
+                                      height: '16px',
+                                      borderRadius: '50%',
+                                      border: effectivePaymentPlan === 'full' ? '5px solid #0056d2' : '1.5px solid #94a3b8',
+                                      display: 'inline-block',
+                                      flexShrink: 0,
+                                    }}
+                                  ></span>
+                                  {pt.payModeFullTitle}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', paddingLeft: '1.5rem' }}>
+                                {formatMoney(totalPrice)}
+                              </div>
+                              <div style={{ fontSize: '0.77rem', color: '#64748b', marginTop: '0.2rem', paddingLeft: '1.5rem' }}>
+                                {pt.payModeFullSub}
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={lockedPlan === 'full'}
+                              onClick={() => {
+                                if (lockedPlan !== 'full') setPaymentPlanChoice('installments');
+                              }}
+                              style={{
+                                textAlign: 'left',
+                                padding: '0.95rem 1.05rem',
+                                borderRadius: '10px',
+                                border: effectivePaymentPlan === 'installments' ? '1.5px solid #0056d2' : '1px solid #e2e8f0',
+                                background: lockedPlan === 'full' ? '#f8fafc' : '#ffffff',
+                                opacity: lockedPlan === 'full' ? 0.5 : 1,
+                                cursor: lockedPlan === 'full' ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', fontWeight: 700, color: '#0f172a' }}>
+                                  <span
+                                    style={{
+                                      width: '16px',
+                                      height: '16px',
+                                      borderRadius: '50%',
+                                      border: effectivePaymentPlan === 'installments' ? '5px solid #0056d2' : '1.5px solid #94a3b8',
+                                      display: 'inline-block',
+                                      flexShrink: 0,
+                                    }}
+                                  ></span>
+                                  {pt.payModeSplitTitle}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', paddingLeft: '1.5rem' }}>
+                                {formatMoney(inst1Amount, currencyCode, false)} + {formatMoney(inst2Amount, currencyCode, false)} + {formatMoney(inst3Amount, currencyCode, false)}
+                              </div>
+                              <div style={{ fontSize: '0.77rem', color: '#64748b', marginTop: '0.2rem', paddingLeft: '1.5rem' }}>
+                                {pt.payModeSplitSub}
+                              </div>
+                            </button>
+                          </div>
+
+                          {/* Contenu selon le mode choisi (lignes séparées par hairlines, ZÉRO carte imbriquée) */}
+                          {effectivePaymentPlan === 'full' ? (
+                            <div style={{ paddingTop: '1rem', borderTop: '1px solid #f1f5f9' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+                                <div>
+                                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                                    {pt.fullCardTitle}
+                                  </div>
+                                  <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+                                    {hasPaidAtLeastOne && !isFullyPaid
+                                      ? `${lang === 'en' ? 'Already paid:' : lang === 'pt' ? 'Já pago:' : 'Déjà payé :'} ${formatMoney(totalPaid)} · ${lang === 'en' ? 'Remaining balance' : lang === 'pt' ? 'Saldo restante' : 'Solde restant'}`
+                                      : pt.fullCardDesc}
+                                  </div>
+                                </div>
+                                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isFullyPaid ? '#059669' : '#0f172a' }}>
+                                  {isFullyPaid ? formatMoney(totalPrice) : formatMoney(remainingAmount > 0 ? remainingAmount : totalPrice)}
+                                </div>
+                              </div>
+
+                              {isFullyPaid ? (
+                                <div style={{ marginTop: '1rem', fontSize: '0.88rem', fontWeight: 700, color: '#059669' }}>
+                                  <i className="fa-solid fa-circle-check" style={{ marginRight: '6px' }}></i>
+                                  {lang === 'en' ? 'Fully Paid' : lang === 'pt' ? 'Totalmente Pago' : 'Scolarité intégralement réglée'}
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.85rem', marginTop: '1.1rem' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openAltPaymentModal(
+                                        remainingAmount > 0 ? remainingAmount : totalPrice,
+                                        `${pt.fullCardTitle} — ${formationTitle}`,
+                                        currencyCode
+                                      )
+                                    }
+                                    style={{
+                                      background: 'transparent',
+                                      border: 'none',
+                                      padding: '0.4rem 0.2rem',
+                                      fontSize: '0.82rem',
+                                      fontWeight: 600,
+                                      color: '#475569',
+                                      cursor: 'pointer',
+                                      textDecoration: 'underline',
+                                    }}
+                                  >
+                                    {altMethodLabel}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isProcessingStripe}
+                                    onClick={() =>
+                                      handleStripePayment(
+                                        remainingAmount > 0 ? remainingAmount : totalPrice,
+                                        `${pt.fullCardTitle} — ${formationTitle}`,
+                                        currencyCode
+                                      )
+                                    }
+                                    style={{
+                                      background: '#0056d2',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '8px',
+                                      padding: '0.65rem 1.35rem',
+                                      fontSize: '0.86rem',
+                                      fontWeight: 700,
+                                      cursor: isProcessingStripe ? 'default' : 'pointer',
+                                    }}
+                                  >
+                                    {isProcessingStripe
+                                      ? pt.stripeLoading
+                                      : hasPaidAtLeastOne
+                                      ? lang === 'en'
+                                        ? `Pay ${formatMoney(remainingAmount)}`
+                                        : lang === 'pt'
+                                        ? `Pagar ${formatMoney(remainingAmount)}`
+                                        : `Payer ${formatMoney(remainingAmount)}`
+                                      : payFullActionText}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ borderTop: '1px solid #f1f5f9' }}>
+                              {installmentsList.map((inst, idx) => (
+                                <div
+                                  key={inst.key}
+                                  style={{
+                                    padding: '1rem 0',
+                                    borderBottom: idx < installmentsList.length - 1 ? '1px solid #f1f5f9' : 'none',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    flexWrap: 'wrap',
+                                    gap: '0.85rem',
+                                  }}
+                                >
+                                  <div style={{ flex: '1 1 240px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                      <strong style={{ fontSize: '0.92rem', color: '#0f172a' }}>{inst.title}</strong>
+                                      <span
+                                        style={{
+                                          fontSize: '0.76rem',
+                                          fontWeight: 600,
+                                          color:
+                                            inst.status === 'paid'
+                                              ? '#059669'
+                                              : inst.canPay
+                                              ? '#0056d2'
+                                              : '#94a3b8',
+                                        }}
+                                      >
+                                        {inst.status === 'paid'
+                                          ? lang === 'en'
+                                            ? '✓ Paid'
+                                            : lang === 'pt'
+                                            ? '✓ Pago'
+                                            : '✓ Payée'
+                                          : inst.canPay
+                                          ? pt.inst1Badge
+                                          : pt.j5Tag}
+                                      </span>
+                                    </div>
+                                    <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
+                                      {inst.dueText} · {inst.desc}
+                                    </div>
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: '1.08rem', fontWeight: 800, color: inst.status === 'paid' ? '#059669' : '#0f172a' }}>
+                                      {formatMoney(inst.amount)}
+                                    </span>
+
+                                    {inst.canPay && (
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+                                        <button
+                                          type="button"
+                                          onClick={() => openAltPaymentModal(inst.amount, `${inst.title} — ${formationTitle}`, currencyCode)}
+                                          style={{
+                                            background: 'transparent',
+                                            border: 'none',
+                                            padding: '0.35rem 0.15rem',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 600,
+                                            color: '#475569',
+                                            cursor: 'pointer',
+                                            textDecoration: 'underline',
+                                          }}
+                                        >
+                                          {altMethodLabel}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={isProcessingStripe}
+                                          onClick={() => handleStripePayment(inst.amount, `${inst.title} — ${formationTitle}`, currencyCode)}
+                                          style={{
+                                            background: '#0056d2',
+                                            color: '#ffffff',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            padding: '0.56rem 1.1rem',
+                                            fontSize: '0.83rem',
+                                            fontWeight: 700,
+                                            cursor: isProcessingStripe ? 'default' : 'pointer',
+                                            whiteSpace: 'nowrap',
+                                          }}
+                                        >
+                                          {isProcessingStripe ? pt.stripeLoading : inst.actionLabel}
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+
+                              {/* Note discrète sur le règlement de l'école (sans bandeau rouge agressif) */}
+                              <p style={{ margin: '0.85rem 0 0', fontSize: '0.78rem', color: '#64748b', lineHeight: 1.5 }}>
+                                <i className="fa-solid fa-circle-info" style={{ marginRight: '6px', color: '#94a3b8' }}></i>
+                                {pt.payWarning}
+                              </p>
+                            </div>
+                          )}
+                        </section>
+
+                        {/* Suivi des paiements Mobile Money en cours */}
+                        {latestEnrollment?.pending_mobile_money_payments &&
+                          latestEnrollment.pending_mobile_money_payments.length > 0 && (
+                            <section
+                              style={{
+                                background: '#ffffff',
+                                borderRadius: '12px',
+                                border: '1px solid #e2e8f0',
+                                padding: '1.25rem 1.5rem',
+                              }}
+                            >
+                              <h4 style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.75rem' }}>
+                                {lang === 'en'
+                                  ? 'Pending Mobile Money Transactions (Moov / Mixx)'
+                                  : lang === 'pt'
+                                  ? 'Pagamentos Mobile Money em acompanhamento'
+                                  : 'Suivi de vos paiements Mobile Money (Moov / Mixx)'}
+                              </h4>
+                              <div>
+                                {latestEnrollment.pending_mobile_money_payments.map((mp, idx) => {
+                                  const isRejected = mp.status === 'failed';
+                                  const isUnderReview = mp.status === 'awaiting_confirmation';
+                                  return (
+                                    <div
+                                      key={mp.id}
+                                      style={{
+                                        padding: '0.75rem 0',
+                                        borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                                        display: 'flex',
+                                        flexWrap: 'wrap',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '0.75rem',
+                                      }}
+                                    >
+                                      <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                          <strong style={{ fontFamily: '"Courier New", monospace', fontSize: '0.86rem', color: '#0f172a' }}>
+                                            {mp.reference}
+                                          </strong>
+                                          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: isRejected ? '#dc2626' : isUnderReview ? '#d97706' : '#0056d2' }}>
+                                            {isRejected
+                                              ? lang === 'en' ? 'Not validated' : lang === 'pt' ? 'Não validado' : 'Non validé'
+                                              : isUnderReview
+                                              ? lang === 'en' ? 'Under review' : lang === 'pt' ? 'Em verificação' : 'Vérification en cours'
+                                              : lang === 'en' ? 'Pending' : lang === 'pt' ? 'Pendente' : 'En attente'}
+                                          </span>
+                                          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                            {Math.round(mp.amount).toLocaleString('fr-FR')} FCFA
+                                          </span>
+                                        </div>
+                                        {mp.rejection_reason && (
+                                          <div style={{ fontSize: '0.78rem', color: '#dc2626', marginTop: '0.2rem' }}>
+                                            {mp.rejection_reason}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <button
+                                          type="button"
+                                          disabled={verifyingMmRef === mp.reference}
+                                          onClick={() => handleVerifyMobileMoney(mp.reference)}
+                                          style={{
+                                            padding: '0.42rem 0.8rem',
+                                            borderRadius: '8px',
+                                            border: '1px solid #cbd5e1',
+                                            background: '#ffffff',
+                                            color: '#0f172a',
+                                            fontSize: '0.78rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                          }}
+                                        >
+                                          {verifyingMmRef === mp.reference
+                                            ? '...'
+                                            : lang === 'en' ? 'Check status' : lang === 'pt' ? 'Verificar status' : 'Vérifier'}
+                                        </button>
+                                        <a
+                                          href={mp.checkout_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          style={{
+                                            padding: '0.42rem 0.8rem',
+                                            borderRadius: '8px',
+                                            background: isRejected ? '#dc2626' : '#0056d2',
+                                            color: '#ffffff',
+                                            fontSize: '0.78rem',
+                                            fontWeight: 600,
+                                            textDecoration: 'none',
+                                          }}
+                                        >
+                                          {isRejected
+                                            ? lang === 'en' ? 'Retry' : lang === 'pt' ? 'Tentar novamente' : 'Relancer'
+                                            : lang === 'en' ? 'Open payment' : lang === 'pt' ? 'Abrir pagamento' : 'Finaliser / Reçu'}
+                                        </a>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          )}
+
+                        {/* Historique des paiements confirmés */}
+                        {latestEnrollment?.payments && latestEnrollment.payments.length > 0 && (
+                          <section
+                            style={{
+                              background: '#ffffff',
+                              borderRadius: '12px',
+                              border: '1px solid #e2e8f0',
+                              padding: '1.25rem 1.5rem',
+                            }}
+                          >
+                            <h4 style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.75rem' }}>
+                              {lang === 'en' ? 'Confirmed Payments' : lang === 'pt' ? 'Pagamentos Confirmados' : 'Historique des paiements'}
+                            </h4>
+                            <div>
+                              {latestEnrollment.payments.map((p, idx) => {
+                                const isServiceFeePayment = p.purpose === 'service_fee';
+                                const tuitionIdx = latestEnrollment.payments!
+                                  .slice(0, idx + 1)
+                                  .filter((item) => item.purpose !== 'service_fee').length;
+                                const purposeLabel = isServiceFeePayment
+                                  ? lang === 'en'
+                                    ? 'Service & Registration Fees'
+                                    : lang === 'pt'
+                                    ? 'Taxa de Serviço & Matrícula'
+                                    : 'Frais de Service & Démarches'
+                                  : `${formationTitle} — ${
+                                      confirmedPaymentsList.length === 1 && p.amount >= totalPrice - 0.5
+                                        ? lang === 'en'
+                                          ? 'Full Tuition'
+                                          : lang === 'pt'
+                                          ? 'Mensalidade Integral'
+                                          : 'Scolarité Complète'
+                                        : `${lang === 'en' ? 'Installment' : lang === 'pt' ? 'Parcela' : 'Tranche'} ${tuitionIdx}`
+                                    }`;
+
+                                return (
+                                  <div
+                                    key={p.id}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      flexWrap: 'wrap',
+                                      gap: '0.65rem',
+                                      fontSize: '0.84rem',
+                                      padding: '0.75rem 0',
+                                      borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                                    }}
+                                  >
+                                    <div>
+                                      <strong style={{ color: '#0f172a' }}>{formatMoney(p.amount, p.currency)}</strong>
+                                      <span style={{ color: '#64748b', marginLeft: '0.5rem' }}>
+                                        {isServiceFeePayment
+                                          ? lang === 'en' ? 'Service Fees' : lang === 'pt' ? 'Taxa de Serviço' : 'Frais de service'
+                                          : lang === 'en' ? 'Tuition' : lang === 'pt' ? 'Scolaridade' : 'Scolarité'}
+                                        {' · '}
+                                        {p.method === 'bank_transfer' ? 'Virement bancaire' : 'Carte bancaire'}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', color: '#64748b', fontSize: '0.8rem' }}>
+                                      <span>
+                                        {p.confirmed_at || 'Confirmé'} · <span style={{ color: '#059669', fontWeight: 600 }}>Encaissé</span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          openOfficialReceipt(
+                                            {
+                                              receiptNumber: `REC-${new Date().getFullYear()}-${String(p.id).padStart(5, '0')}`,
+                                              date: p.confirmed_at || new Date().toLocaleDateString('fr-FR'),
+                                              studentName: fullName,
+                                              studentPhone: user?.profile?.phone || '',
+                                              studentEmail: user?.email || '',
+                                              amountFormatted: formatMoney(p.amount, p.currency),
+                                              amountNumber: Number(p.amount),
+                                              currency: p.currency,
+                                              paymentMethod: p.method,
+                                              gatewayReference: p.gateway_reference,
+                                              purpose: purposeLabel,
+                                            },
+                                            siteSettings,
+                                            lang
+                                          )
+                                        }
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '5px',
+                                          padding: '0.35rem 0.7rem',
+                                          borderRadius: '8px',
+                                          border: '1px solid #cbd5e1',
+                                          background: '#ffffff',
+                                          color: '#0f172a',
+                                          fontWeight: 600,
+                                          fontSize: '0.76rem',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        <i className="fa-solid fa-file-arrow-down" style={{ color: '#0056d2' }}></i>
+                                        <span>{lang === 'en' ? 'Receipt' : lang === 'pt' ? 'Recibo' : 'Reçu'}</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        )}
+
+                        {/* Note virement bancaire directement sur le fond */}
+                        <div style={{ fontSize: '0.82rem', color: '#64748b', lineHeight: 1.55, padding: '0 0.25rem' }}>
+                          <strong style={{ color: '#334155', display: 'block', marginBottom: '0.2rem' }}>{pt.wireTitle}</strong>
+                          {pt.wireDesc}
+                        </div>
+                      </div>
+
+                      {/* COLONNE DROITE : Récapitulatif du programme façon Coursera Checkout */}
+                      {selectedCourse && (
+                        <aside
+                          style={{
+                            flex: '0 1 340px',
+                            width: '100%',
+                            background: '#ffffff',
+                            borderRadius: '12px',
+                            border: '1px solid #e2e8f0',
+                            overflow: 'hidden',
+                            position: 'sticky',
+                            top: '1.25rem',
+                          }}
+                        >
+                          <div
+                            style={{
+                              height: '136px',
+                              background: summaryCover ? '#f1f5f9' : '#ffffff',
+                              borderBottom: '1px solid #f1f5f9',
+                              overflow: 'hidden',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <img
+                              src={summaryCover || '/images/default-course-cover.jpg'}
+                              alt={selectedCourse.title}
+                              style={
+                                summaryCover
+                                  ? { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+                                  : { width: '104px', height: '104px', objectFit: 'contain', display: 'block' }
+                              }
+                            />
+                          </div>
+
+                          <div style={{ padding: '1.15rem 1.25rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.4rem' }}>
+                              <span
+                                style={{
+                                  width: '20px',
+                                  height: '20px',
+                                  borderRadius: '5px',
+                                  background: '#f1f5f9',
+                                  color: '#334155',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: '0.65rem',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <i className="fa-solid fa-building-columns"></i>
+                              </span>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
+                                {selectedCourse.university_name}
+                              </span>
+                            </div>
+
+                            <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.35 }}>
+                              {selectedCourse.title}
+                            </h3>
+                            <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                              {selectedCourse.region}
+                              {selectedCourse.duration_label ? ` · ${selectedCourse.duration_label}` : ''}
+                            </div>
+
+                            {!hasPaidAtLeastOne && reservationSecondsLeft !== null && reservationSecondsLeft > 0 && (
+                              <div style={{ marginTop: '0.75rem', fontSize: '0.79rem', color: '#b45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <i className="fa-regular fa-hourglass-half"></i>
+                                <span>
+                                  {lang === 'en'
+                                    ? `Seat held for ${formatCountdown(reservationSecondsLeft)}`
+                                    : lang === 'pt'
+                                    ? `Vaga reservada por ${formatCountdown(reservationSecondsLeft)}`
+                                    : `Place réservée : ${formatCountdown(reservationSecondsLeft)}`}
+                                </span>
+                              </div>
+                            )}
+
+                            <div
+                              style={{
+                                marginTop: '1rem',
+                                paddingTop: '0.9rem',
+                                borderTop: '1px solid #f1f5f9',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.5rem',
+                                fontSize: '0.84rem',
+                              }}
+                            >
+                              {serviceFee > 0 && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                                  <span>{lang === 'en' ? 'Service fees' : lang === 'pt' ? 'Taxa de serviço' : 'Frais de service'}</span>
+                                  <span style={{ fontWeight: 600, color: serviceFeePaid ? '#059669' : '#0f172a' }}>
+                                    {serviceFeePaid ? '✓ Payé' : formatMoney(serviceFee)}
+                                  </span>
+                                </div>
+                              )}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                                <span>{lang === 'en' ? 'Tuition' : lang === 'pt' ? 'Mensalidade' : 'Scolarité'}</span>
+                                <span style={{ fontWeight: 600, color: '#0f172a' }}>{formatMoney(totalPrice)}</span>
+                              </div>
+                              {totalPaid > 0 && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669' }}>
+                                  <span>{lang === 'en' ? 'Already paid' : lang === 'pt' ? 'Já pago' : 'Déjà réglé'}</span>
+                                  <span style={{ fontWeight: 600 }}>- {formatMoney(totalPaid)}</span>
+                                </div>
+                              )}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  paddingTop: '0.6rem',
+                                  marginTop: '0.25rem',
+                                  borderTop: '1px solid #f1f5f9',
+                                  fontSize: '0.96rem',
+                                  fontWeight: 800,
+                                  color: '#0f172a',
+                                }}
+                              >
+                                <span>{lang === 'en' ? 'Balance due' : lang === 'pt' ? 'Saldo restante' : 'Reste à régler'}</span>
+                                <span>
+                                  {formatMoney(
+                                    (serviceFeePaid ? 0 : serviceFee) +
+                                      (isFullyPaid ? 0 : remainingAmount > 0 ? remainingAmount : totalPrice)
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+
+                            {totalPaid <= 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('courses')}
+                                style={{
+                                  marginTop: '1rem',
+                                  width: '100%',
+                                  padding: '0.55rem 0.9rem',
+                                  borderRadius: '8px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#ffffff',
+                                  color: '#334155',
+                                  fontSize: '0.82rem',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {lang === 'en' ? 'Change course' : lang === 'pt' ? 'Trocar curso' : 'Changer de cours'}
+                              </button>
+                            )}
+                          </div>
+                        </aside>
+                      )}
+                    </div>
+                  );
+                })()
               )}
+            </div>
+          )}
 
-              {/* BLOC 2 : FRAIS DE SCOLARITÉ (Totalité ou 3 Tranches) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '50%',
-                    background: '#0f172a',
-                    color: '#ffffff',
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                  }}
-                >
-                  2
-                </span>
-                <strong style={{ fontSize: '0.96rem', color: '#0f172a' }}>
-                  {lang === 'en'
-                    ? `Tuition Fees (${formationTitle})`
+          {/* ONGLET 5 : COURSES — Design épuré inspiré Coursera */}
+          {activeTab === 'courses' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              {/* En-tête directement sur le fond de page (pas de carte autour) */}
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  {pt.coursesTabTitle}
+                </h2>
+                <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                  {selectedCourse
+                    ? lang === 'en'
+                      ? 'Your program is reserved. Proceed to payment to unlock your course materials.'
+                      : lang === 'pt'
+                      ? 'Seu programa está reservado. Prossiga para o pagamento para liberar os materiais.'
+                      : 'Votre programme est réservé. Passez au paiement pour débloquer vos supports de cours.'
+                    : lang === 'en'
+                    ? 'Choose a Portuguese program at your university or another Brazilian partner university to unlock payment.'
                     : lang === 'pt'
-                    ? `Mensalidades / Ensino (${formationTitle})`
-                    : `2. Frais de Scolarité (${formationTitle})`}
-                </strong>
-              </div>
+                    ? 'Escolha um programa de português na sua universidade ou em outra universidade parceira para liberar o pagamento.'
+                    : 'Choisissez un programme de portugais dans votre université ou dans une autre université partenaire pour débloquer le paiement.'}
+                </p>
 
-              {/* Sélecteur : Payer la totalité OU Payer en 3 tranches */}
-              <div style={{ marginBottom: '1.35rem' }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '0.65rem' }}>
-                  {pt.payModeLabel}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.85rem' }}>
-                  <button
-                    type="button"
-                    disabled={lockedPlan === 'installments'}
-                    onClick={() => {
-                      if (lockedPlan !== 'installments') setPaymentPlanChoice('full');
-                    }}
+                {/* Barre de résumé uniquement quand un cours est déjà sélectionné */}
+                {selectedCourse && (
+                  <div
                     style={{
-                      textAlign: 'left',
-                      padding: '1rem 1.15rem',
-                      borderRadius: '14px',
-                      border: effectivePaymentPlan === 'full' ? '2px solid #059669' : '1px solid #cbd5e1',
-                      background: lockedPlan === 'installments' ? '#f8fafc' : effectivePaymentPlan === 'full' ? '#ecfdf5' : '#ffffff',
-                      opacity: lockedPlan === 'installments' ? 0.5 : 1,
-                      cursor: lockedPlan === 'installments' ? 'not-allowed' : 'pointer',
-                      transition: 'all 0.2s ease',
+                      marginTop: '1rem',
+                      padding: '1rem 1.25rem',
+                      borderRadius: '12px',
+                      background: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                      <strong style={{ fontSize: '0.92rem', color: '#0f172a' }}>{pt.payModeFullTitle}</strong>
-                      <span style={{ fontWeight: 800, color: '#059669', fontSize: '0.95rem' }}>{formatMoney(totalPrice)}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <div
+                        style={{
+                          width: '38px',
+                          height: '38px',
+                          borderRadius: '10px',
+                          background:
+                            latestEnrollment?.previous_level_approval_status === 'rejected'
+                              ? '#fef2f2'
+                              : latestEnrollment?.previous_level_approval_status === 'pending'
+                              ? '#fffbeb'
+                              : '#ecfdf5',
+                          color:
+                            latestEnrollment?.previous_level_approval_status === 'rejected'
+                              ? '#dc2626'
+                              : latestEnrollment?.previous_level_approval_status === 'pending'
+                              ? '#b45309'
+                              : '#059669',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '1.05rem',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <i
+                          className={`fa-solid ${
+                            latestEnrollment?.previous_level_approval_status === 'rejected'
+                              ? 'fa-circle-xmark'
+                              : latestEnrollment?.previous_level_approval_status === 'pending'
+                              ? 'fa-hourglass-half'
+                              : 'fa-circle-check'
+                          }`}
+                        ></i>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0f172a' }}>
+                          {selectedCourse.title}
+                        </div>
+                        <div style={{ fontSize: '0.83rem', color: '#64748b', marginTop: '2px' }}>
+                          {selectedCourse.university_name} · {selectedCourse.region} ·{' '}
+                          <strong style={{ color: '#0f172a' }}>{formatMoney(selectedCourse.price, selectedCourse.currency)}</strong>
+                        </div>
+                        {latestEnrollment?.previous_level_approval_status === 'pending' && (
+                          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#b45309', marginTop: '4px' }}>
+                            {lang === 'en'
+                              ? 'Pending verification of your previous level certificate by the school.'
+                              : lang === 'pt'
+                              ? 'Aguardando verificação do seu comprovante de nível pela escola.'
+                              : 'En attente de validation de votre justificatif de niveau précédent par l’école.'}
+                          </div>
+                        )}
+                        {latestEnrollment?.previous_level_approval_status === 'rejected' && (
+                          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#dc2626', marginTop: '4px' }}>
+                            {lang === 'en' ? 'Proof rejected:' : lang === 'pt' ? 'Comprovante recusado:' : 'Justificatif refusé :'}{' '}
+                            {latestEnrollment.previous_level_rejection_reason || ''}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: '#475569' }}>{pt.payModeFullSub}</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={lockedPlan === 'full'}
-                    onClick={() => {
-                      if (lockedPlan !== 'full') setPaymentPlanChoice('installments');
-                    }}
-                    style={{
-                      textAlign: 'left',
-                      padding: '1rem 1.15rem',
-                      borderRadius: '14px',
-                      border: effectivePaymentPlan === 'installments' ? '2px solid #ea580c' : '1px solid #cbd5e1',
-                      background: lockedPlan === 'full' ? '#f8fafc' : effectivePaymentPlan === 'installments' ? '#fff7ed' : '#ffffff',
-                      opacity: lockedPlan === 'full' ? 0.5 : 1,
-                      cursor: lockedPlan === 'full' ? 'not-allowed' : 'pointer',
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                      <strong style={{ fontSize: '0.92rem', color: '#0f172a' }}>{pt.payModeSplitTitle}</strong>
-                      <span style={{ fontWeight: 800, color: '#ea580c', fontSize: '0.95rem' }}>
-                        {formatMoney(inst1Amount, currencyCode, false)} + {formatMoney(inst2Amount, currencyCode, false)} + {formatMoney(inst3Amount, currencyCode, false)}
+                    {latestEnrollment?.previous_level_approval_status === 'pending' ? (
+                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#b45309' }}>
+                        {lang === 'en' ? 'Awaiting validation' : lang === 'pt' ? 'Aguardando validação' : 'Validation en cours'}
                       </span>
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#475569' }}>{pt.payModeSplitSub}</div>
-                  </button>
-                </div>
-              </div>
-
-                  {effectivePaymentPlan === 'full' ? (
-                <div className="portal-installment-card active-due" style={{ maxWidth: '520px', borderColor: '#10b981', background: '#f0fdf4' }}>
-                  <div className="portal-inst-header">
-                    <span className="portal-inst-title">{pt.fullCardTitle}</span>
-                    <span className="portal-status-tag">
-                      {isFullyPaid
-                        ? lang === 'en' ? 'Paid ✓' : lang === 'pt' ? 'Pago ✓' : 'Réglé ✓'
-                        : pt.fullCardBadge}
-                    </span>
-                  </div>
-                  <div className="portal-inst-amount" style={{ color: '#065f46' }}>
-                    {isFullyPaid ? formatMoney(totalPrice) : formatMoney(remainingAmount > 0 ? remainingAmount : totalPrice)}
-                  </div>
-                  <div className="portal-inst-due">
-                    {hasPaidAtLeastOne && !isFullyPaid
-                      ? `${lang === 'en' ? 'Already paid:' : lang === 'pt' ? 'Já pago:' : 'Déjà payé :'} ${formatMoney(totalPaid)} • ${lang === 'en' ? 'Remaining balance' : lang === 'pt' ? 'Saldo restante' : 'Solde restant'}`
-                      : pt.fullCardDue}
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: '#334155', lineHeight: 1.5, marginBottom: '0.5rem' }}>
-                    {pt.fullCardDesc}
-                  </div>
-                  {isFullyPaid ? (
-                    <div style={{ padding: '0.65rem 1rem', borderRadius: '10px', background: '#d1fae5', color: '#065f46', fontWeight: 700, fontSize: '0.85rem', textAlign: 'center' }}>
-                      <i className="fa-solid fa-circle-check"></i> {lang === 'en' ? 'Fully Paid' : lang === 'pt' ? 'Totalmente Pago' : 'Scolarité intégralement réglée'}
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+                    ) : latestEnrollment?.previous_level_approval_status === 'rejected' ? (
                       <button
                         type="button"
-                        className="portal-action-btn"
-                        style={{ width: '100%', background: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                        disabled={isProcessingStripe}
-                        onClick={() => handleStripePayment(remainingAmount > 0 ? remainingAmount : totalPrice, `${pt.fullCardTitle} — ${formationTitle}`, currencyCode)}
+                        onClick={() => {
+                          const reqPrev = getRequiredPreviousLevel(latestEnrollment?.level_code) || 'A1';
+                          setProofFile(null);
+                          setProofModalCourse({
+                            id: selectedCourse.id,
+                            title: selectedCourse.title,
+                            university_name: selectedCourse.university_name,
+                            level_code: latestEnrollment?.level_code,
+                            requiredPrevLevel: reqPrev,
+                            confirmSwitch: false,
+                          });
+                        }}
+                        style={{
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          padding: '0.6rem 1.15rem',
+                          borderRadius: '8px',
+                          fontWeight: 700,
+                          fontSize: '0.84rem',
+                          border: 'none',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lang === 'en' ? 'Upload new proof' : lang === 'pt' ? 'Enviar novo comprovante' : 'Renvoyer un justificatif'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('payments')}
+                        style={{
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          padding: '0.62rem 1.25rem',
+                          borderRadius: '8px',
+                          fontWeight: 700,
+                          fontSize: '0.86rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          border: 'none',
+                          cursor: 'pointer',
+                        }}
                       >
                         <span>
-                          {isProcessingStripe
-                            ? pt.stripeLoading
-                            : hasPaidAtLeastOne
-                            ? (lang === 'en'
-                                ? `Pay ${formatMoney(remainingAmount)}`
-                                : lang === 'pt'
-                                ? `Pagar ${formatMoney(remainingAmount)}`
-                                : `Payer ${formatMoney(remainingAmount)}`)
-                            : payFullActionText}
+                          {lang === 'en' ? 'Proceed to Payment' : lang === 'pt' ? 'Ir para Pagamento' : 'Aller au paiement'}
                         </span>
+                        <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.78rem' }}></i>
                       </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const targetUniFullName =
+                  latestEnrollment?.target_university_name ||
+                  (universityCourses.length > 0 ? universityCourses[0].university_name : null);
+
+                const renderCourseraCard = (
+                  course: (typeof universityCourses)[number]
+                ) => {
+                  const isPicked = selectedCourse?.id === course.id;
+                  const isFull =
+                    course.remaining_seats !== null &&
+                    course.remaining_seats !== undefined &&
+                    course.remaining_seats <= 0 &&
+                    !isPicked;
+                  const coverUrl = course.cover_image_url || null;
+
+                  return (
+                    <article
+                      key={course.id}
+                      style={{
+                        background: '#ffffff',
+                        borderRadius: '12px',
+                        border: isPicked ? '1.5px solid #059669' : '1px solid #e2e8f0',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+                        transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateY(-3px)';
+                        e.currentTarget.style.boxShadow = '0 10px 24px rgba(15, 23, 42, 0.09)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 1px 3px rgba(15, 23, 42, 0.05)';
+                      }}
+                    >
+                      {/* Image de couverture définie par l'administrateur ou image par défaut */}
+                      <div
+                        style={{
+                          position: 'relative',
+                          height: '148px',
+                          background: coverUrl ? '#f1f5f9' : '#ffffff',
+                          borderBottom: '1px solid #f1f5f9',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <img
+                          src={coverUrl || '/images/default-course-cover.jpg'}
+                          alt={course.title}
+                          loading="lazy"
+                          style={
+                            coverUrl
+                              ? { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+                              : { width: '112px', height: '112px', objectFit: 'contain', display: 'block' }
+                          }
+                        />
+                        {course.level_code && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'rgba(15, 23, 42, 0.78)',
+                              backdropFilter: 'blur(4px)',
+                              color: '#ffffff',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              padding: '0.22rem 0.55rem',
+                              borderRadius: '6px',
+                            }}
+                          >
+                            {course.level_code}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Corps de la carte */}
+                      <div style={{ padding: '1rem 1.15rem 1.15rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                        {/* Université partenaire (icône + nom complet) */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                          <span
+                            style={{
+                              width: '22px',
+                              height: '22px',
+                              borderRadius: '5px',
+                              background: '#f1f5f9',
+                              border: '1px solid #e2e8f0',
+                              color: '#334155',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.68rem',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <i className="fa-solid fa-building-columns"></i>
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              color: '#475569',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                            title={course.university_name}
+                          >
+                            {course.university_name}
+                          </span>
+                        </div>
+
+                        {/* Titre du cours */}
+                        <h4
+                          style={{
+                            margin: '0 0 0.45rem',
+                            fontSize: '1rem',
+                            fontWeight: 700,
+                            color: '#0f172a',
+                            lineHeight: 1.35,
+                          }}
+                        >
+                          {course.title}
+                        </h4>
+
+                        {/* Description concise (2 lignes max) */}
+                        {course.description && (
+                          <p
+                            style={{
+                              margin: '0 0 0.85rem',
+                              fontSize: '0.82rem',
+                              color: '#64748b',
+                              lineHeight: 1.48,
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {course.description}
+                          </p>
+                        )}
+
+                        {/* Métadonnées discrètes en bas du corps */}
+                        <div
+                          style={{
+                            marginTop: 'auto',
+                            paddingTop: '0.6rem',
+                            fontSize: '0.78rem',
+                            color: '#64748b',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.25rem',
+                          }}
+                        >
+                          <div>
+                            {course.region}
+                            {course.duration_label ? ` · ${course.duration_label}` : ''}
+                          </div>
+                          {(course.start_date || (course.remaining_seats !== null && course.remaining_seats !== undefined)) && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              {course.start_date && (
+                                <span>
+                                  {lang === 'en' ? 'Starts' : lang === 'pt' ? 'Início' : 'Rentrée'} {course.start_date}
+                                </span>
+                              )}
+                              {course.start_date && course.remaining_seats !== null && course.remaining_seats !== undefined && (
+                                <span>·</span>
+                              )}
+                              {course.remaining_seats !== null && course.remaining_seats !== undefined && (
+                                <span
+                                  style={{
+                                    color: isFull ? '#dc2626' : course.remaining_seats <= 3 ? '#d97706' : '#059669',
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {isFull
+                                    ? lang === 'en'
+                                      ? 'Full'
+                                      : lang === 'pt'
+                                      ? 'Esgotado'
+                                      : 'Complet'
+                                    : `${course.remaining_seats} ${
+                                        lang === 'en' ? 'seats' : lang === 'pt' ? 'vagas' : 'places'
+                                      }`}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {(() => {
+                            const reqPrev = getRequiredPreviousLevel(course.level_code);
+                            if (!reqPrev) return null;
+                            const hasInternal = hasInternalLevelValidated(reqPrev);
+                            return (
+                              <div
+                                style={{
+                                  marginTop: '0.2rem',
+                                  fontSize: '0.76rem',
+                                  fontWeight: 600,
+                                  color: hasInternal ? '#059669' : '#b45309',
+                                }}
+                              >
+                                <i className={`fa-solid ${hasInternal ? 'fa-circle-check' : 'fa-file-shield'}`} style={{ marginRight: '5px' }}></i>
+                                {hasInternal
+                                  ? lang === 'en'
+                                    ? `Level ${reqPrev} validated ✓`
+                                    : lang === 'pt'
+                                    ? `Nível ${reqPrev} validado ✓`
+                                    : `Niveau ${reqPrev} validé ✓`
+                                  : lang === 'en'
+                                  ? `Prerequisite: ${reqPrev} proof required`
+                                  : lang === 'pt'
+                                  ? `Pré-requisito: comprovante ${reqPrev} obrigatório`
+                                  : `Prérequis : justificatif ${reqPrev} obligatoire`}
+                              </div>
+                            );
+                          })()}
+                        </div>
+
+                        {/* Pied de carte : Prix + Bouton */}
+                        <div
+                          style={{
+                            marginTop: '0.9rem',
+                            paddingTop: '0.85rem',
+                            borderTop: '1px solid #f1f5f9',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                          }}
+                        >
+                          <span style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                            {formatMoney(course.price, course.currency)}
+                          </span>
+
+                          <button
+                            type="button"
+                            disabled={
+                              isPicked ||
+                              isFull ||
+                              selectingCourseId !== null ||
+                              validatedCourseId !== null
+                            }
+                            onClick={() => handleRequestSelectCourse(course)}
+                            style={{
+                              background:
+                                validatedCourseId === course.id || isPicked
+                                  ? '#059669'
+                                  : isFull
+                                  ? '#cbd5e1'
+                                  : '#0056d2',
+                              color: '#ffffff',
+                              opacity: selectingCourseId !== null && selectingCourseId !== course.id ? 0.5 : 1,
+                              cursor:
+                                isPicked || isFull || selectingCourseId !== null
+                                  ? 'default'
+                                  : 'pointer',
+                              borderRadius: '8px',
+                              padding: '0.52rem 1rem',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              border: 'none',
+                              whiteSpace: 'nowrap',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.45rem',
+                            }}
+                          >
+                            {selectingCourseId === course.id ? (
+                              <>
+                                <i className="fa-solid fa-spinner fa-spin"></i>
+                                <span>
+                                  {lang === 'en' ? 'Validating...' : lang === 'pt' ? 'Validando...' : 'Validation...'}
+                                </span>
+                              </>
+                            ) : validatedCourseId === course.id ? (
+                              <>
+                                <i className="fa-solid fa-circle-check"></i>
+                                <span>
+                                  {lang === 'en' ? 'Validated' : lang === 'pt' ? 'Validado' : 'Validé'}
+                                </span>
+                              </>
+                            ) : isFull ? (
+                              lang === 'en' ? 'Full' : lang === 'pt' ? 'Esgotado' : 'Complet'
+                            ) : isPicked ? (
+                              lang === 'en' ? 'Selected ✓' : lang === 'pt' ? 'Selecionado ✓' : 'Sélectionné ✓'
+                            ) : lang === 'en' ? (
+                              'Enroll'
+                            ) : lang === 'pt' ? (
+                              'Escolher'
+                            ) : (
+                              'Choisir'
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                };
+
+                return (
+                  <>
+                    {/* SECTION 1 : Votre université (directement sur le fond, zéro carte conteneur) */}
+                    <div>
+                      <div style={{ marginBottom: '1rem' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                          {lang === 'en'
+                            ? `Courses at ${targetUniFullName || 'Your University'}`
+                            : lang === 'pt'
+                            ? `Cursos na ${targetUniFullName || 'Sua Universidade'}`
+                            : `Cours à ${targetUniFullName || 'votre université'}`}
+                        </h3>
+                      </div>
+
+                      {isLoadingCourses ? (
+                        <div style={{ padding: '1rem 0', color: '#64748b', fontSize: '0.9rem' }}>
+                          <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px' }}></i>
+                          {lang === 'en' ? 'Loading courses...' : lang === 'pt' ? 'Carregando cursos...' : 'Chargement des cours...'}
+                        </div>
+                      ) : universityCourses.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: '0.88rem', color: '#64748b' }}>
+                          {lang === 'en'
+                            ? 'No course is currently available at this university. Browse our other partner universities below.'
+                            : lang === 'pt'
+                            ? 'Nenhum curso disponível nesta universidade no momento. Veja nossas outras universidades parceiras abaixo.'
+                            : 'Aucun cours spécifique n’est disponible dans cette université pour le moment. Découvrez nos autres universités partenaires ci-dessous.'}
+                        </p>
+                      ) : (
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                            gap: '1.25rem',
+                          }}
+                        >
+                          {universityCourses.map((course) => renderCourseraCard(course))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* SECTION 2 : Autres universités partenaires (directement sur le fond, filtres plats) */}
+                    {suggestedCourses.length > 0 && (
+                      <div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                            marginBottom: '1rem',
+                          }}
+                        >
+                          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                            {lang === 'en'
+                              ? 'Explore Other Partner Universities'
+                              : lang === 'pt'
+                              ? 'Explorar Outras Universidades Parceiras'
+                              : 'Autres universités partenaires'}
+                          </h3>
+                        </div>
+
+                        {(() => {
+                          const uniOptions = Array.from(
+                            new Set(suggestedCourses.map((c) => c.university_name).filter(Boolean))
+                          ).sort((a, b) => a.localeCompare(b));
+                          const regionOptions = Array.from(
+                            new Set(suggestedCourses.map((c) => c.region).filter(Boolean))
+                          ).sort((a, b) => a.localeCompare(b));
+                          const levelOptions = Array.from(
+                            new Set(suggestedCourses.map((c) => c.level_code).filter((v): v is string => Boolean(v)))
+                          );
+                          const filteredSuggestions = suggestedCourses.filter((c) => {
+                            if (filterUni && c.university_name !== filterUni) return false;
+                            if (filterRegion && c.region !== filterRegion) return false;
+                            if (filterLevel && c.level_code !== filterLevel) return false;
+                            return true;
+                          });
+                          const hasActiveFilters = Boolean(filterUni || filterRegion || filterLevel);
+
+                          return (
+                            <>
+                              {/* Filtres plats directement sur la page (style Coursera) */}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  alignItems: 'center',
+                                  gap: '0.65rem',
+                                  marginBottom: '1.25rem',
+                                }}
+                              >
+                                <select
+                                  value={filterUni}
+                                  onChange={(e) => setFilterUni(e.target.value)}
+                                  aria-label="Filtrer par université"
+                                  style={{
+                                    padding: '0.52rem 0.85rem',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#ffffff',
+                                    fontSize: '0.84rem',
+                                    fontWeight: 500,
+                                    color: '#0f172a',
+                                    minWidth: '220px',
+                                  }}
+                                >
+                                  <option value="">
+                                    {lang === 'en' ? 'All universities' : lang === 'pt' ? 'Todas as universidades' : 'Toutes les universités'}
+                                  </option>
+                                  {uniOptions.map((u) => (
+                                    <option key={u} value={u}>
+                                      {u}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <select
+                                  value={filterRegion}
+                                  onChange={(e) => setFilterRegion(e.target.value)}
+                                  aria-label="Filtrer par région"
+                                  style={{
+                                    padding: '0.52rem 0.85rem',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    background: '#ffffff',
+                                    fontSize: '0.84rem',
+                                    fontWeight: 500,
+                                    color: '#0f172a',
+                                  }}
+                                >
+                                  <option value="">
+                                    {lang === 'en' ? 'All cities' : lang === 'pt' ? 'Todas as cidades' : 'Toutes les villes'}
+                                  </option>
+                                  {regionOptions.map((r) => (
+                                    <option key={r} value={r}>
+                                      {r}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                {levelOptions.length > 0 && (
+                                  <select
+                                    value={filterLevel}
+                                    onChange={(e) => setFilterLevel(e.target.value)}
+                                    aria-label="Filtrer par niveau CECRL"
+                                    style={{
+                                      padding: '0.52rem 0.85rem',
+                                      borderRadius: '8px',
+                                      border: '1px solid #cbd5e1',
+                                      background: '#ffffff',
+                                      fontSize: '0.84rem',
+                                      fontWeight: 500,
+                                      color: '#0f172a',
+                                    }}
+                                  >
+                                    <option value="">
+                                      {lang === 'en' ? 'All levels' : lang === 'pt' ? 'Todos os níveis' : 'Tous les niveaux'}
+                                    </option>
+                                    {levelOptions.map((l) => (
+                                      <option key={l} value={l}>
+                                        {l}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+
+                                {hasActiveFilters && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFilterUni('');
+                                      setFilterRegion('');
+                                      setFilterLevel('');
+                                    }}
+                                    style={{
+                                      background: 'transparent',
+                                      border: 'none',
+                                      color: '#0056d2',
+                                      fontSize: '0.83rem',
+                                      fontWeight: 600,
+                                      cursor: 'pointer',
+                                      padding: '0.4rem 0.5rem',
+                                    }}
+                                  >
+                                    {lang === 'en' ? 'Clear filters' : lang === 'pt' ? 'Limpar filtros' : 'Effacer les filtres'}
+                                  </button>
+                                )}
+
+                                <span style={{ marginLeft: 'auto', fontSize: '0.82rem', color: '#64748b' }}>
+                                  {filteredSuggestions.length}{' '}
+                                  {lang === 'en'
+                                    ? filteredSuggestions.length > 1 ? 'courses' : 'course'
+                                    : lang === 'pt'
+                                    ? filteredSuggestions.length > 1 ? 'cursos' : 'curso'
+                                    : 'cours'}
+                                </span>
+                              </div>
+
+                              {filteredSuggestions.length === 0 ? (
+                                <p style={{ margin: 0, fontSize: '0.88rem', color: '#64748b' }}>
+                                  {lang === 'en'
+                                    ? 'No course matches these filters.'
+                                    : lang === 'pt'
+                                    ? 'Nenhum curso corresponde a estes filtros.'
+                                    : 'Aucun cours ne correspond à ces filtres.'}
+                                </p>
+                              ) : (
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                                    gap: '1.25rem',
+                                  }}
+                                >
+                                  {filteredSuggestions.map((course) => renderCourseraCard(course))}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              {/* Modale de confirmation : abandonner le cours actuel pour suivre un autre cours */}
+              {switchModalCourse && selectedCourse && (
+                <div
+                  onClick={() => {
+                    if (selectingCourseId === null) setSwitchModalCourse(null);
+                  }}
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    backdropFilter: 'blur(3px)',
+                    zIndex: 1340,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '1.25rem',
+                  }}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      width: 'min(500px, 100%)',
+                      background: '#ffffff',
+                      borderRadius: '14px',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+                      padding: '1.5rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.85rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: '#0f172a' }}>
+                        {lang === 'en'
+                          ? 'Leave your current course?'
+                          : lang === 'pt'
+                          ? 'Deixar o seu curso atual?'
+                          : 'Abandonner votre cours actuel ?'}
+                      </h3>
                       <button
                         type="button"
-                        onClick={() =>
-                          openAltPaymentModal(
-                            remainingAmount > 0 ? remainingAmount : totalPrice,
-                            `${pt.fullCardTitle} — ${formationTitle}`,
-                            currencyCode
-                          )
-                        }
+                        onClick={() => setSwitchModalCourse(null)}
+                        aria-label="Fermer"
                         style={{
-                          width: '100%',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '10px',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          border: '1px solid #e2e8f0',
+                          background: '#ffffff',
+                          color: '#475569',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <i className="fa-solid fa-xmark"></i>
+                      </button>
+                    </div>
+
+                    <p style={{ margin: '0 0 0.85rem', fontSize: '0.88rem', color: '#475569', lineHeight: 1.55 }}>
+                      {lang === 'en'
+                        ? 'You cannot take two courses at the same time. Choosing this new program will replace your current course.'
+                        : lang === 'pt'
+                        ? 'Você não pode fazer dois cursos ao mesmo tempo. Ao escolher este novo curso, você deixará o curso atual.'
+                        : 'Vous ne pouvez pas suivre deux cours en même temps. Si vous choisissez ce nouveau programme, vous abandonnez votre cours actuel.'}
+                    </p>
+
+                    <div
+                      style={{
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '0.85rem 1rem',
+                        marginBottom: '1.1rem',
+                        fontSize: '0.83rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.45rem',
+                      }}
+                    >
+                      <div>
+                        <span style={{ color: '#64748b' }}>
+                          {lang === 'en' ? 'Current course (will be left): ' : lang === 'pt' ? 'Curso atual (será deixado): ' : 'Cours actuel (abandonné) : '}
+                        </span>
+                        <strong style={{ color: '#0f172a' }}>{selectedCourse.title}</strong>
+                      </div>
+                      <div>
+                        <span style={{ color: '#64748b' }}>
+                          {lang === 'en' ? 'New course: ' : lang === 'pt' ? 'Novo curso: ' : 'Nouveau cours : '}
+                        </span>
+                        <strong style={{ color: '#0056d2' }}>{switchModalCourse.title}</strong>
+                      </div>
+                      {hasPaidAtLeastOne && (
+                        <div style={{ color: '#b45309', fontWeight: 600, marginTop: '0.2rem' }}>
+                          <i className="fa-solid fa-circle-info" style={{ marginRight: '5px' }}></i>
+                          {lang === 'en'
+                            ? 'A payment is already active on your current course. Confirm only if you truly wish to leave it for the new course.'
+                            : lang === 'pt'
+                            ? 'Já existe um pagamento ativo no seu curso atual. Confirme apenas se deseja realmente deixá-lo.'
+                            : 'Un paiement est déjà actif sur votre cours actuel. Confirmez uniquement si vous décidez de le laisser pour suivre le nouveau cours.'}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => setSwitchModalCourse(null)}
+                        style={{
+                          padding: '0.58rem 1rem',
+                          borderRadius: '8px',
                           border: '1px solid #cbd5e1',
                           background: '#ffffff',
                           color: '#334155',
-                          fontSize: '0.8rem',
+                          fontSize: '0.84rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lang === 'en' ? 'Keep current course' : lang === 'pt' ? 'Manter curso atual' : 'Garder mon cours actuel'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = switchModalCourse;
+                          setSwitchModalCourse(null);
+                          proceedAfterSwitchCheck(target, true);
+                        }}
+                        style={{
+                          padding: '0.58rem 1.2rem',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          fontSize: '0.84rem',
                           fontWeight: 700,
                           cursor: 'pointer',
                         }}
                       >
-                        {altMethodLabel}
+                        {lang === 'en'
+                          ? 'Leave & choose this course'
+                          : lang === 'pt'
+                          ? 'Deixar e escolher este curso'
+                          : 'Abandonner l’ancien et continuer'}
                       </button>
                     </div>
-                  )}
+                  </div>
                 </div>
-              ) : (
-                <>
-                  <div className="portal-warning-box" style={{ marginBottom: '1.25rem' }}>
-                    <i className="fa-solid fa-triangle-exclamation"></i>
-                    <div>{pt.payWarning}</div>
-                  </div>
-
-                  <div className="portal-installments-grid">
-                    {/* TRANCHE 1 */}
-                    <div
-                      className={`portal-installment-card ${inst1Status === 'paid' ? '' : 'active-due'}`}
-                      style={inst1Status === 'paid' ? { borderColor: '#10b981', background: '#f0fdf4' } : undefined}
-                    >
-                      <div className="portal-inst-header">
-                        <span className="portal-inst-title">{pt.inst1Title}</span>
-                        {inst1Status === 'paid' ? (
-                          <span className="portal-status-tag" style={{ background: '#d1fae5', color: '#065f46' }}>
-                            <i className="fa-solid fa-check"></i> {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payée'}
-                          </span>
-                        ) : (
-                          <span className="portal-badge-pending-tag">{pt.inst1Badge}</span>
-                        )}
-                      </div>
-                      <div className="portal-inst-amount" style={inst1Status === 'paid' ? { color: '#065f46' } : undefined}>
-                        {formatMoney(inst1Amount)}
-                      </div>
-                      <div className="portal-inst-due">
-                        {inst1Status === 'paid' && rawInstallments[0]?.paid_at
-                          ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglée le'} ${rawInstallments[0].paid_at}`
-                          : pt.inst1Due}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: '#475569' }}>
-                        {pt.inst1Desc}
-                      </div>
-                      {inst1Status !== 'paid' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
-                          <button
-                            type="button"
-                            className="portal-action-btn"
-                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                            disabled={isProcessingStripe}
-                            onClick={() => handleStripePayment(inst1Amount, `${pt.inst1Title} — ${formationTitle}`, currencyCode)}
-                          >
-                            <span>{isProcessingStripe ? pt.stripeLoading : payInst1ActionText}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openAltPaymentModal(inst1Amount, `${pt.inst1Title} — ${formationTitle}`, currencyCode)}
-                            style={{
-                              width: '100%',
-                              padding: '0.48rem 0.75rem',
-                              borderRadius: '10px',
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              color: '#334155',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {altMethodLabel}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* TRANCHE 2 */}
-                    <div
-                      className={`portal-installment-card ${inst1Status === 'paid' && inst2Status !== 'paid' ? 'active-due' : ''}`}
-                      style={inst2Status === 'paid' ? { borderColor: '#10b981', background: '#f0fdf4' } : undefined}
-                    >
-                      <div className="portal-inst-header">
-                        <span className="portal-inst-title">{pt.inst2Title}</span>
-                        {inst2Status === 'paid' ? (
-                          <span className="portal-status-tag" style={{ background: '#d1fae5', color: '#065f46' }}>
-                            <i className="fa-solid fa-check"></i> {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payée'}
-                          </span>
-                        ) : inst1Status === 'paid' ? (
-                          <span className="portal-badge-pending-tag">{pt.inst1Badge}</span>
-                        ) : (
-                          <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{pt.j5Tag}</span>
-                        )}
-                      </div>
-                      <div className="portal-inst-amount" style={inst2Status === 'paid' ? { color: '#065f46' } : undefined}>
-                        {formatMoney(inst2Amount)}
-                      </div>
-                      <div className="portal-inst-due">{pt.inst2Due}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {pt.inst2Desc}
-                      </div>
-                      {inst1Status === 'paid' && inst2Status !== 'paid' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
-                          <button
-                            type="button"
-                            className="portal-action-btn"
-                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                            disabled={isProcessingStripe}
-                            onClick={() => handleStripePayment(inst2Amount, `${pt.inst2Title} — ${formationTitle}`, currencyCode)}
-                          >
-                            <span>
-                              {isProcessingStripe
-                                ? pt.stripeLoading
-                                : lang === 'en'
-                                ? `Pay ${formatMoney(inst2Amount)}`
-                                : lang === 'pt'
-                                ? `Pagar ${formatMoney(inst2Amount)}`
-                                : `Payer ${formatMoney(inst2Amount)}`}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openAltPaymentModal(inst2Amount, `${pt.inst2Title} — ${formationTitle}`, currencyCode)}
-                            style={{
-                              width: '100%',
-                              padding: '0.48rem 0.75rem',
-                              borderRadius: '10px',
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              color: '#334155',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {altMethodLabel}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* TRANCHE 3 */}
-                    <div
-                      className={`portal-installment-card ${inst2Status === 'paid' && inst3Status !== 'paid' ? 'active-due' : ''}`}
-                      style={inst3Status === 'paid' ? { borderColor: '#10b981', background: '#f0fdf4' } : undefined}
-                    >
-                      <div className="portal-inst-header">
-                        <span className="portal-inst-title">{pt.inst3Title}</span>
-                        {inst3Status === 'paid' ? (
-                          <span className="portal-status-tag" style={{ background: '#d1fae5', color: '#065f46' }}>
-                            <i className="fa-solid fa-check"></i> {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payée'}
-                          </span>
-                        ) : inst2Status === 'paid' ? (
-                          <span className="portal-badge-pending-tag">{pt.inst1Badge}</span>
-                        ) : (
-                          <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{pt.j5Tag}</span>
-                        )}
-                      </div>
-                      <div className="portal-inst-amount" style={inst3Status === 'paid' ? { color: '#065f46' } : undefined}>
-                        {formatMoney(inst3Amount)}
-                      </div>
-                      <div className="portal-inst-due">{pt.inst3Due}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {lang === 'en'
-                          ? `Final balance for ${formationTitle}.`
-                          : lang === 'pt'
-                          ? `Saldo final do curso ${formationTitle}.`
-                          : `Solde final de la formation ${formationTitle}.`}
-                      </div>
-                      {inst2Status === 'paid' && inst3Status !== 'paid' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
-                          <button
-                            type="button"
-                            className="portal-action-btn"
-                            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                            disabled={isProcessingStripe}
-                            onClick={() => handleStripePayment(inst3Amount, `${pt.inst3Title} — ${formationTitle}`, currencyCode)}
-                          >
-                            <span>
-                              {isProcessingStripe
-                                ? pt.stripeLoading
-                                : lang === 'en'
-                                ? `Pay ${formatMoney(inst3Amount)}`
-                                : lang === 'pt'
-                                ? `Pagar ${formatMoney(inst3Amount)}`
-                                : `Payer ${formatMoney(inst3Amount)}`}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openAltPaymentModal(inst3Amount, `${pt.inst3Title} — ${formationTitle}`, currencyCode)}
-                            style={{
-                              width: '100%',
-                              padding: '0.48rem 0.75rem',
-                              borderRadius: '10px',
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              color: '#334155',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {altMethodLabel}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
               )}
 
-              {/* Suivi des paiements Mobile Money en cours / en vérification / rejetés */}
-              {latestEnrollment?.pending_mobile_money_payments &&
-                latestEnrollment.pending_mobile_money_payments.length > 0 && (
+              {/* Détail des notes enregistrées dans exam_results */}
+              {proofModalCourse && (
+                <div
+                  onClick={() => {
+                    if (selectingCourseId === null) {
+                      setProofModalCourse(null);
+                      setProofFile(null);
+                    }
+                  }}
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    backdropFilter: 'blur(3px)',
+                    zIndex: 1350,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '1.25rem',
+                  }}
+                >
                   <div
+                    onClick={(e) => e.stopPropagation()}
                     style={{
-                      marginTop: '1.5rem',
-                      padding: '1rem 1.15rem',
-                      borderRadius: '12px',
-                      background: '#fffbeb',
-                      border: '1px solid #fde68a',
+                      width: 'min(520px, 100%)',
+                      background: '#ffffff',
+                      borderRadius: '14px',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+                      padding: '1.5rem',
                     }}
                   >
-                    <h4 style={{ fontSize: '0.88rem', fontWeight: 750, color: '#92400e', margin: '0 0 0.75rem 0' }}>
-                      <i className="fa-solid fa-mobile-screen-button" style={{ marginRight: '6px' }}></i>
-                      {lang === 'en'
-                        ? 'Pending Mobile Money Transactions (Moov / Mixx)'
-                        : lang === 'pt'
-                        ? 'Pagamentos Mobile Money em acompanhamento'
-                        : 'Suivi de vos paiements Mobile Money (Moov / Mixx)'}
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      {latestEnrollment.pending_mobile_money_payments.map((mp) => {
-                        const isRejected = mp.status === 'failed';
-                        const isUnderReview = mp.status === 'awaiting_confirmation';
-                        return (
-                          <div
-                            key={mp.id}
-                            style={{
-                              background: '#ffffff',
-                              border: `1px solid ${isRejected ? '#fecaca' : '#e2e8f0'}`,
-                              borderRadius: '10px',
-                              padding: '0.75rem 0.9rem',
-                              display: 'flex',
-                              flexWrap: 'wrap',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '0.75rem',
-                            }}
-                          >
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                <strong style={{ fontFamily: '"Courier New", monospace', fontSize: '0.88rem', color: '#1e3a8a' }}>
-                                  {mp.reference}
-                                </strong>
-                                <span
-                                  style={{
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '999px',
-                                    background: isRejected ? '#fee2e2' : isUnderReview ? '#fef3c7' : '#e0f2fe',
-                                    color: isRejected ? '#991b1b' : isUnderReview ? '#92400e' : '#075985',
-                                  }}
-                                >
-                                  {isRejected
-                                    ? lang === 'en'
-                                      ? 'Not validated'
-                                      : lang === 'pt'
-                                      ? 'Não validado'
-                                      : 'Paiement non validé'
-                                    : isUnderReview
-                                    ? lang === 'en'
-                                      ? 'Under review'
-                                      : lang === 'pt'
-                                      ? 'Em verificação'
-                                      : 'Vérification en cours'
-                                    : lang === 'en'
-                                    ? 'Pending'
-                                    : lang === 'pt'
-                                    ? 'Pendente'
-                                    : 'En attente'}
-                                </span>
-                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
-                                  {Math.round(mp.amount).toLocaleString('fr-FR')} FCFA
-                                </span>
-                              </div>
-                              {mp.rejection_reason && (
-                                <div style={{ fontSize: '0.78rem', color: '#b91c1c', marginTop: '0.25rem' }}>
-                                  {mp.rejection_reason}
-                                </div>
-                              )}
-                            </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.85rem' }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: '#0f172a' }}>
+                          {lang === 'en'
+                            ? `Proof of Level ${proofModalCourse.requiredPrevLevel} Required`
+                            : lang === 'pt'
+                            ? `Comprovante do Nível ${proofModalCourse.requiredPrevLevel} Obrigatório`
+                            : `Preuve de validation du niveau ${proofModalCourse.requiredPrevLevel} requise`}
+                        </h3>
+                        <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: '#64748b', lineHeight: 1.5 }}>
+                          {lang === 'en'
+                            ? `To enroll in "${proofModalCourse.title}" (${proofModalCourse.level_code}), you must upload your official ${proofModalCourse.requiredPrevLevel} certificate or diploma.`
+                            : lang === 'pt'
+                            ? `Para escolher "${proofModalCourse.title}" (${proofModalCourse.level_code}), é obrigatório enviar o certificado oficial do nível ${proofModalCourse.requiredPrevLevel}.`
+                            : `Pour vous inscrire à « ${proofModalCourse.title} » (${proofModalCourse.level_code}), vous devez obligatoirement fournir une preuve officielle de validation du niveau ${proofModalCourse.requiredPrevLevel} (attestation ou diplôme).`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectingCourseId === null) {
+                            setProofModalCourse(null);
+                            setProofFile(null);
+                          }
+                        }}
+                        aria-label="Fermer"
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          border: '1px solid #e2e8f0',
+                          background: '#ffffff',
+                          color: '#475569',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <i className="fa-solid fa-xmark"></i>
+                      </button>
+                    </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <button
-                                type="button"
-                                disabled={verifyingMmRef === mp.reference}
-                                onClick={() => handleVerifyMobileMoney(mp.reference)}
-                                style={{
-                                  padding: '0.4rem 0.75rem',
-                                  borderRadius: '8px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#f8fafc',
-                                  color: '#0f172a',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                {verifyingMmRef === mp.reference
-                                  ? '...'
-                                  : lang === 'en'
-                                  ? 'Check status'
-                                  : lang === 'pt'
-                                  ? 'Verificar status'
-                                  : 'Vérifier le statut'}
-                              </button>
-                              <a
-                                href={mp.checkout_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{
-                                  padding: '0.4rem 0.75rem',
-                                  borderRadius: '8px',
-                                  background: isRejected ? '#dc2626' : '#0f172a',
-                                  color: '#ffffff',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 700,
-                                  textDecoration: 'none',
-                                }}
-                              >
-                                {isRejected
-                                  ? lang === 'en'
-                                    ? 'View reason / Retry'
-                                    : lang === 'pt'
-                                    ? 'Ver motivo / Tentar novamente'
-                                    : 'Voir le motif / Relancer'
-                                  : lang === 'en'
-                                  ? 'Open payment'
-                                  : lang === 'pt'
-                                  ? 'Abrir pagamento'
-                                  : 'Finaliser / Reçu'}
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    {latestEnrollment?.previous_level_certificate_url && !proofFile && (
+                      <div
+                        style={{
+                          marginBottom: '0.9rem',
+                          padding: '0.75rem 0.9rem',
+                          borderRadius: '10px',
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.75rem',
+                          fontSize: '0.82rem',
+                        }}
+                      >
+                        <span style={{ color: '#059669', fontWeight: 600 }}>
+                          <i className="fa-solid fa-circle-check" style={{ marginRight: '6px' }}></i>
+                          {lang === 'en'
+                            ? 'A previous certificate is already on file.'
+                            : lang === 'pt'
+                            ? 'Um comprovante já está registrado no seu processo.'
+                            : 'Un justificatif est déjà enregistré sur votre dossier.'}
+                        </span>
+                        <a
+                          href={latestEnrollment.previous_level_certificate_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: '#0056d2', fontWeight: 600, textDecoration: 'underline', whiteSpace: 'nowrap' }}
+                        >
+                          {lang === 'en' ? 'View' : lang === 'pt' ? 'Ver' : 'Consulter'}
+                        </a>
+                      </div>
+                    )}
+
+                    <label
+                      style={{
+                        display: 'block',
+                        padding: '1.15rem 1rem',
+                        borderRadius: '10px',
+                        border: '1.5px dashed #cbd5e1',
+                        background: '#f8fafc',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                        marginBottom: '1.15rem',
+                      }}
+                    >
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] || null;
+                          setProofFile(f);
+                        }}
+                      />
+                      <i className="fa-solid fa-cloud-arrow-up" style={{ fontSize: '1.4rem', color: '#0056d2', marginBottom: '0.45rem', display: 'block' }}></i>
+                      <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                        {proofFile
+                          ? proofFile.name
+                          : lang === 'en'
+                          ? `Upload your ${proofModalCourse.requiredPrevLevel} certificate (PDF, JPG, PNG)`
+                          : lang === 'pt'
+                          ? `Enviar certificado do nível ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`
+                          : `Téléverser votre attestation ${proofModalCourse.requiredPrevLevel} (PDF, JPG, PNG)`}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.2rem' }}>
+                        {lang === 'en' ? 'Maximum size: 10 MB' : lang === 'pt' ? 'Tamanho máximo: 10 MB' : 'Taille maximale : 10 Mo'}
+                      </div>
+                    </label>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.65rem' }}>
+                      <button
+                        type="button"
+                        disabled={selectingCourseId !== null}
+                        onClick={() => {
+                          setProofModalCourse(null);
+                          setProofFile(null);
+                        }}
+                        style={{
+                          padding: '0.58rem 1rem',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          background: '#ffffff',
+                          color: '#334155',
+                          fontSize: '0.84rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lang === 'en' ? 'Cancel' : lang === 'pt' ? 'Cancelar' : 'Annuler'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          selectingCourseId !== null ||
+                          (!proofFile && !latestEnrollment?.previous_level_certificate_url)
+                        }
+                        onClick={() => handleSelectCourse(proofModalCourse.id, proofFile, Boolean(proofModalCourse.confirmSwitch))}
+                        style={{
+                          padding: '0.58rem 1.2rem',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background:
+                            !proofFile && !latestEnrollment?.previous_level_certificate_url
+                              ? '#cbd5e1'
+                              : '#0056d2',
+                          color: '#ffffff',
+                          fontSize: '0.84rem',
+                          fontWeight: 700,
+                          cursor:
+                            !proofFile && !latestEnrollment?.previous_level_certificate_url
+                              ? 'not-allowed'
+                              : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                        }}
+                      >
+                        {selectingCourseId === proofModalCourse.id ? (
+                          <>
+                            <i className="fa-solid fa-spinner fa-spin"></i>
+                            <span>{lang === 'en' ? 'Validating...' : lang === 'pt' ? 'Validando...' : 'Validation...'}</span>
+                          </>
+                        ) : (
+                          <span>
+                            {lang === 'en'
+                              ? 'Confirm & Select Course'
+                              : lang === 'pt'
+                              ? 'Enviar e Selecionar Curso'
+                              : 'Valider et choisir ce cours'}
+                          </span>
+                        )}
+                      </button>
                     </div>
                   </div>
-                )}
-
-              {/* Historique des paiements confirmés */}
-              {latestEnrollment?.payments && latestEnrollment.payments.length > 0 && (
-                <div style={{ marginTop: '1.5rem', padding: '1rem 1.15rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 750, color: '#0f172a', margin: '0 0 0.75rem 0' }}>
-                    <i className="fa-solid fa-clock-rotate-left" style={{ color: '#059669', marginRight: '6px' }}></i>
-                    {lang === 'en' ? 'Confirmed Payments History' : lang === 'pt' ? 'Histórico de Pagamentos Confirmados' : 'Historique de vos paiements confirmés'}
+                </div>
+              )}
+              {latestEnrollment?.grades?.results && latestEnrollment.grades.results.length > 0 && (
+                <div style={{ marginBottom: '1.25rem', padding: '1rem 1.15rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <h4 style={{ margin: '0 0 0.65rem', fontSize: '0.88rem', fontWeight: 750, color: '#0f172a' }}>
+                    <i className="fa-solid fa-list-check" style={{ marginRight: '6px', color: '#059669' }}></i>
+                    {lang === 'en' ? 'Exam Results' : lang === 'pt' ? 'Notas & Avaliações' : 'Vos résultats d’examens'}
                   </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {latestEnrollment.payments.map((p, idx) => {
-                      const isServiceFeePayment = p.purpose === 'service_fee';
-                      const tuitionIdx = latestEnrollment.payments!
-                        .slice(0, idx + 1)
-                        .filter((item) => item.purpose !== 'service_fee').length;
-                      const purposeLabel = isServiceFeePayment
-                        ? lang === 'en'
-                          ? 'Service & Registration Fees'
-                          : lang === 'pt'
-                          ? 'Taxa de Serviço & Matrícula'
-                          : 'Frais de Service & Démarches'
-                        : `${formationTitle} — ${
-                            confirmedPaymentsList.length === 1 && p.amount >= totalPrice - 0.5
-                              ? lang === 'en'
-                                ? 'Full Tuition'
-                                : lang === 'pt'
-                                ? 'Mensalidade Integral'
-                                : 'Scolarité Complète'
-                              : `${lang === 'en' ? 'Installment' : lang === 'pt' ? 'Parcela' : 'Tranche'} ${tuitionIdx}`
-                          }`;
-
-                      return (
-                      <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.82rem', padding: '0.6rem 0.85rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <strong style={{ color: '#065f46' }}>{formatMoney(p.amount, p.currency)}</strong>
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: '999px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              background: isServiceFeePayment ? '#dbeafe' : '#dcfce7',
-                              color: isServiceFeePayment ? '#1e40af' : '#166534',
-                            }}
-                          >
-                            {isServiceFeePayment
-                              ? lang === 'en' ? 'Service Fees' : lang === 'pt' ? 'Taxa de Serviço' : 'Frais de Service'
-                              : lang === 'en' ? 'Tuition' : lang === 'pt' ? 'Scolaridade' : 'Scolarité'}
-                          </span>
-                          <span style={{ color: '#64748b' }}>
-                            {p.method === 'bank_transfer' ? 'Virement Bancaire' : 'Carte Bancaire'}
-                          </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    {latestEnrollment.grades.results.map((r) => (
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.83rem' }}>
+                        <div>
+                          <strong style={{ color: '#0f172a' }}>{r.exam_title}</strong>
+                          {r.comment && <span style={{ color: '#64748b', marginLeft: '8px' }}>— {r.comment}</span>}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', color: '#475569', fontSize: '0.78rem' }}>
-                          <span>
-                            {p.confirmed_at || 'Confirmé'} • <span style={{ color: '#059669', fontWeight: 700 }}>✓ Encaissé</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openOfficialReceipt(
-                                {
-                                  receiptNumber: `REC-${new Date().getFullYear()}-${String(p.id).padStart(5, '0')}`,
-                                  date: p.confirmed_at || new Date().toLocaleDateString('fr-FR'),
-                                  studentName: fullName,
-                                  studentPhone: user?.profile?.phone || '',
-                                  studentEmail: user?.email || '',
-                                  amountFormatted: formatMoney(p.amount, p.currency),
-                                  amountNumber: Number(p.amount),
-                                  currency: p.currency,
-                                  paymentMethod: p.method,
-                                  gatewayReference: p.gateway_reference,
-                                  purpose: purposeLabel,
-                                },
-                                siteSettings,
-                                lang
-                              )
-                            }
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px',
-                              padding: '0.35rem 0.7rem',
-                              borderRadius: '8px',
-                              border: '1px solid #cbd5e1',
-                              background: '#f8fafc',
-                              color: '#0f172a',
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <i className="fa-solid fa-file-arrow-down" style={{ color: '#059669' }}></i>
-                            <span>
-                              {lang === 'en' ? 'Receipt' : lang === 'pt' ? 'Recibo' : 'Télécharger le reçu'}
-                            </span>
-                          </button>
-                        </div>
+                        <span style={{ fontWeight: 800, color: r.score >= 10 ? '#059669' : '#dc2626' }}>
+                          {r.score} / 20
+                        </span>
                       </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 </div>
               )}
 
-              <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid #f1f5f9' }}>
-                <h4 style={{ fontSize: '0.92rem', fontWeight: 750, color: '#0f172a', marginBottom: '0.75rem' }}>
-                  {pt.wireTitle}
-                </h4>
-                <div className="portal-info-box">
-                  {pt.wireDesc}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ONGLET 5 : COURSES */}
-          {activeTab === 'courses' && (
-            <div className="portal-section-card">
-              <h3 className="portal-section-card-title">
-                <i className="fa-solid fa-graduation-cap"></i>
-                <span>{pt.coursesTabTitle}</span>
-              </h3>
-
-              <div className="portal-summary-strip" style={{ marginBottom: '1.5rem' }}>
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon blue">
-                    <i className="fa-solid fa-clock"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.attCaption}</div>
-                    <div className="title">{pt.attVal}</div>
-                    <div className="sub">{pt.attSub}</div>
+              {/* Détail des absences enregistrées dans absences */}
+              {latestEnrollment?.attendance?.recent_absences && latestEnrollment.attendance.recent_absences.length > 0 && (
+                <div style={{ marginBottom: '1.25rem', padding: '1rem 1.15rem', borderRadius: '12px', background: '#fff7ed', border: '1px solid #fed7aa' }}>
+                  <h4 style={{ margin: '0 0 0.65rem', fontSize: '0.88rem', fontWeight: 750, color: '#9a3412' }}>
+                    <i className="fa-regular fa-calendar-xmark" style={{ marginRight: '6px' }}></i>
+                    {lang === 'en' ? 'Recorded Absences' : lang === 'pt' ? 'Faltas Registradas' : 'Relevé d’absences'}
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {latestEnrollment.attendance.recent_absences.map((a) => (
+                      <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '0.5rem 0.85rem', borderRadius: '8px', fontSize: '0.82rem' }}>
+                        <span>
+                          <strong>{a.date}</strong> · {a.minutes} min
+                          {a.note ? ` — ${a.note}` : ''}
+                        </span>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '999px', background: a.is_justified ? '#d1fae5' : '#fee2e2', color: a.is_justified ? '#065f46' : '#991b1b' }}>
+                          {a.is_justified
+                            ? lang === 'en' ? 'Justified' : lang === 'pt' ? 'Justificada' : 'Justifiée'
+                            : lang === 'en' ? 'Unjustified' : lang === 'pt' ? 'Não justificada' : 'Non justifiée'}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon green">
-                    <i className="fa-solid fa-award"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.avgCaption}</div>
-                    <div className="title">— / 20</div>
-                    <div className="sub">{pt.avgSub}</div>
-                  </div>
-                </div>
-
-                <div className="portal-summary-card">
-                  <div className="portal-summary-icon purple">
-                    <i className="fa-solid fa-school"></i>
-                  </div>
-                  <div className="portal-summary-content">
-                    <div className="caption">{pt.campusCaption}</div>
-                    <div className="title">{cityName} ({cityState})</div>
-                    <div className="sub">{rhythmLabel}</div>
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div className="portal-warning-box">
                 <i className="fa-solid fa-triangle-exclamation"></i>
@@ -3290,270 +5856,1027 @@ export const StudentPortalPage: React.FC = () => {
             </div>
           )}
 
-          {/* ONGLET 6 : VISA */}
-          {activeTab === 'visa' && (
-            <div className="portal-section-card">
-              <h3 className="portal-section-card-title">
-                <i className="fa-solid fa-passport"></i>
-                <span>{pt.visaTabTitle}</span>
-              </h3>
+          {/* ONGLET 6 : VISA — Design épuré style Coursera */}
+          {activeTab === 'visa' && (() => {
+            const adminDocs = user?.official_documents || [];
+            const findDoc = (keywords: string[]) =>
+              adminDocs.find((d) =>
+                keywords.some((k) => d.title.toLowerCase().includes(k))
+              );
 
-              <div className="portal-info-box" style={{ marginBottom: '1.25rem' }}>
-                {pt.visaInfo}
+            const docAttestation = findDoc(['attestation', 'certificat', 'inscription']);
+            const docContrat = findDoc(['contrat', 'garantie', 'remboursement']);
+            const docFiche = findDoc(['fiche', 'candidature']);
+            const docGuide = findDoc(['guide', 'installation', 'visa']);
+
+            const matchedIds = new Set(
+              [docAttestation, docContrat, docFiche, docGuide]
+                .filter(Boolean)
+                .map((d) => d!.id)
+            );
+            const extraDocs = adminDocs.filter((d) => !matchedIds.has(d.id));
+
+            type VisaDocRow = {
+              key: string;
+              icon: string;
+              title: string;
+              subtitle: string;
+              fileUrl?: string | null;
+              onClick?: () => void;
+              buttonLabel?: string;
+              statusLabel?: string;
+              statusColor?: string;
+            };
+
+            const rows: VisaDocRow[] = [];
+
+            if (hasPaidAtLeastOne && latestEnrollment?.certificate_code) {
+              rows.push({
+                key: 'qr-cert',
+                icon: 'fa-qrcode',
+                title: pt.doc1Title,
+                subtitle:
+                  lang === 'en'
+                    ? `Verified QR Code · Ref: ${latestEnrollment.certificate_code}`
+                    : lang === 'pt'
+                    ? `QR Code Verificado · Ref: ${latestEnrollment.certificate_code}`
+                    : `Sécurisée par QR Code · Réf : ${latestEnrollment.certificate_code}`,
+                onClick: handleOpenSecureCertificate,
+                buttonLabel: `${pt.download} (PDF)`,
+              });
+              if (docAttestation?.file_url) {
+                rows.push({
+                  key: 'att-file',
+                  icon: 'fa-file-lines',
+                  title: docAttestation.title,
+                  subtitle: docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub,
+                  fileUrl: docAttestation.file_url,
+                  buttonLabel: pt.download,
+                });
+              }
+            } else if (docAttestation?.file_url) {
+              rows.push({
+                key: 'att-file',
+                icon: 'fa-file-lines',
+                title: docAttestation.title,
+                subtitle: docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub,
+                fileUrl: docAttestation.file_url,
+                buttonLabel: pt.download,
+              });
+            } else {
+              rows.push({
+                key: 'att-pending',
+                icon: 'fa-file-lines',
+                title: pt.doc1Title,
+                subtitle: pt.doc1Sub,
+                statusLabel: hasPaidAtLeastOne
+                  ? lang === 'en' ? 'In progress' : lang === 'pt' ? 'Em emissão' : 'En cours d’émission'
+                  : pt.doc1Badge,
+                statusColor: hasPaidAtLeastOne ? '#0056d2' : '#94a3b8',
+              });
+            }
+
+            rows.push({
+              key: 'contrat',
+              icon: 'fa-file-shield',
+              title: docContrat?.title || pt.doc2Title,
+              subtitle: docContrat?.issued_at ? `Délivré le ${docContrat.issued_at}` : pt.doc2Sub,
+              fileUrl: docContrat?.file_url || null,
+              buttonLabel: docContrat?.file_url ? pt.download : undefined,
+              statusLabel: !docContrat?.file_url
+                ? lang === 'en' ? 'In preparation' : lang === 'pt' ? 'Em preparação' : 'En préparation'
+                : undefined,
+              statusColor: '#94a3b8',
+            });
+
+            rows.push({
+              key: 'fiche',
+              icon: 'fa-file-contract',
+              title: docFiche?.title || pt.doc3Title,
+              subtitle: docFiche?.issued_at ? `Délivrée le ${docFiche.issued_at}` : `Réf ${candidateNumber}`,
+              fileUrl: docFiche?.file_url || null,
+              buttonLabel: docFiche?.file_url ? pt.download : undefined,
+              statusLabel: !docFiche?.file_url
+                ? lang === 'en' ? 'In preparation' : lang === 'pt' ? 'Em preparação' : 'En préparation'
+                : undefined,
+              statusColor: '#94a3b8',
+            });
+
+            rows.push({
+              key: 'guide',
+              icon: 'fa-book-open',
+              title: docGuide?.title || pt.doc4Title,
+              subtitle: docGuide?.issued_at ? `Délivré le ${docGuide.issued_at}` : pt.doc4Sub,
+              fileUrl: docGuide?.file_url || null,
+              buttonLabel: docGuide?.file_url ? pt.consult : undefined,
+              statusLabel: !docGuide?.file_url
+                ? lang === 'en' ? 'In preparation' : lang === 'pt' ? 'Em preparação' : 'En préparation'
+                : undefined,
+              statusColor: '#94a3b8',
+            });
+
+            extraDocs.forEach((doc) => {
+              rows.push({
+                key: `extra-${doc.id}`,
+                icon: 'fa-file-circle-check',
+                title: doc.title,
+                subtitle: doc.issued_at ? `Envoyé le ${doc.issued_at}` : 'Document officiel',
+                fileUrl: doc.file_url || null,
+                buttonLabel: doc.file_url ? pt.download : undefined,
+              });
+            });
+
+            const readyCount = rows.filter((r) => Boolean(r.fileUrl || r.onClick)).length;
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {/* En-tête directement sur le fond */}
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    {pt.visaTabTitle}
+                  </h2>
+                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569', maxWidth: '72ch' }}>
+                    {pt.visaInfo}
+                  </p>
+                </div>
+
+                {/* Barre d'action sobre si aucun paiement n'a encore été effectué */}
+                {!hasPaidAtLeastOne && (
+                  <div
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1.1rem 1.35rem',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0f172a' }}>
+                        {!hasSelectedCourse
+                          ? lang === 'en'
+                            ? 'Select your course to start your consular file'
+                            : lang === 'pt'
+                            ? 'Selecione seu curso para iniciar o processo consular'
+                            : 'Sélectionnez votre cours pour lancer votre dossier consulaire'
+                          : lang === 'en'
+                          ? 'Complete your first payment to unlock official documents'
+                          : lang === 'pt'
+                          ? 'Conclua o primeiro pagamento para liberar os documentos oficiais'
+                          : 'Finalisez votre premier règlement pour débloquer vos attestations officielles'}
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
+                        {readyCount} / {rows.length}{' '}
+                        {lang === 'en' ? 'documents available' : lang === 'pt' ? 'documentos disponíveis' : 'documents disponibles'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(hasSelectedCourse ? 'payments' : 'courses')}
+                      style={{
+                        background: '#0056d2',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '0.6rem 1.2rem',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                      }}
+                    >
+                      <span>
+                        {!hasSelectedCourse
+                          ? lang === 'en' ? 'Choose a course' : lang === 'pt' ? 'Escolher curso' : 'Choisir mon cours'
+                          : lang === 'en' ? 'Proceed to payment' : lang === 'pt' ? 'Ir para pagamento' : 'Procéder au paiement'}
+                      </span>
+                      <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.76rem' }}></i>
+                    </button>
+                  </div>
+                )}
+
+                {/* Liste unique des pièces officielles séparées par de fins filets (zéro carte imbriquée) */}
+                <section
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {rows.map((row, idx) => (
+                    <div
+                      key={row.key}
+                      style={{
+                        padding: '1.15rem 1.4rem',
+                        borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '1rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem', minWidth: 0, flex: '1 1 300px' }}>
+                        <div
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '10px',
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            color: row.fileUrl || row.onClick ? '#0056d2' : '#64748b',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '1rem',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <i className={`fa-solid ${row.icon}`}></i>
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0f172a' }}>
+                            {row.title}
+                          </div>
+                          <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
+                            {row.subtitle}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ flexShrink: 0 }}>
+                        {row.onClick ? (
+                          <button
+                            type="button"
+                            onClick={row.onClick}
+                            style={{
+                              background: '#0056d2',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '8px',
+                              padding: '0.5rem 1rem',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.45rem',
+                            }}
+                          >
+                            <i className="fa-solid fa-download" style={{ fontSize: '0.76rem' }}></i>
+                            <span>{row.buttonLabel}</span>
+                          </button>
+                        ) : row.fileUrl ? (
+                          <a
+                            href={row.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            style={{
+                              background: '#0056d2',
+                              color: '#ffffff',
+                              borderRadius: '8px',
+                              padding: '0.5rem 1rem',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.45rem',
+                            }}
+                          >
+                            <i className="fa-solid fa-download" style={{ fontSize: '0.76rem' }}></i>
+                            <span>{row.buttonLabel}</span>
+                          </a>
+                        ) : (
+                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: row.statusColor || '#94a3b8' }}>
+                            {row.statusLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </section>
               </div>
+            );
+          })()}
 
-              <div className="portal-docs-stack">
-                {(() => {
-                  const adminDocs = user?.official_documents || [];
-                  const findDoc = (keywords: string[]) =>
-                    adminDocs.find((d) =>
-                      keywords.some((k) => d.title.toLowerCase().includes(k))
-                    );
+          {/* ONGLET ÉVÉNEMENTS & INVITATIONS — Design épuré style Coursera */}
+          {activeTab === 'events' && (() => {
+            const getEventStatusMeta = (part: (typeof portalEvents)[number]['participation']) => {
+              if (!part) return null;
+              switch (part.status) {
+                case 'confirmed':
+                  return {
+                    label: lang === 'en' ? 'Confirmed ✓' : lang === 'pt' ? 'Confirmado ✓' : 'Confirmé ✓',
+                    color: '#059669',
+                  };
+                case 'pending':
+                  return {
+                    label: lang === 'en' ? 'Pending review' : lang === 'pt' ? 'Em análise' : 'En attente',
+                    color: '#b45309',
+                  };
+                case 'accepted':
+                  return {
+                    label: lang === 'en' ? 'Accepted — Chat open' : lang === 'pt' ? 'Aceito — Chat aberto' : 'Acceptée — Échange ouvert',
+                    color: '#0056d2',
+                  };
+                case 'payment_sent':
+                  return {
+                    label: lang === 'en' ? 'Payment ready' : lang === 'pt' ? 'Pagamento liberado' : 'Paiement à régler',
+                    color: '#0056d2',
+                  };
+                case 'paid':
+                  return {
+                    label: lang === 'en' ? 'Paid — Preparing' : lang === 'pt' ? 'Pago — Preparando' : 'Payé — En préparation',
+                    color: '#059669',
+                  };
+                case 'invitation_sent':
+                  return {
+                    label: lang === 'en' ? 'Invitation ready ✓' : lang === 'pt' ? 'Convite disponível ✓' : 'Invitation envoyée ✓',
+                    color: '#059669',
+                  };
+                default:
+                  return { label: part.status, color: '#475569' };
+              }
+            };
 
-                  const docAttestation = findDoc(['attestation', 'certificat', 'inscription']);
-                  const docContrat = findDoc(['contrat', 'garantie', 'remboursement']);
-                  const docFiche = findDoc(['fiche', 'candidature']);
-                  const docGuide = findDoc(['guide', 'installation', 'visa']);
+            const parseEventDateBadge = (startsAt?: string | null) => {
+              if (!startsAt) return null;
+              const match = startsAt.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+              if (!match) return null;
+              const monthsFr = ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEP', 'OCT', 'NOV', 'DÉC'];
+              const mIdx = Math.max(0, Math.min(11, parseInt(match[2], 10) - 1));
+              return { day: match[1], month: monthsFr[mIdx], year: match[3] };
+            };
 
-                  const matchedIds = new Set(
-                    [docAttestation, docContrat, docFiche, docGuide]
-                      .filter(Boolean)
-                      .map((d) => d!.id)
-                  );
-                  const extraDocs = adminDocs.filter((d) => !matchedIds.has(d.id));
+            const activeDetailEvent = activeEventDetailId
+              ? portalEvents.find((e) => e.id === activeEventDetailId) || null
+              : null;
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {/* En-tête directement sur le fond */}
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                    {lang === 'en'
+                      ? 'Events & Official Invitations'
+                      : lang === 'pt'
+                      ? 'Eventos & Convites Oficiais'
+                      : 'Événements & Invitations'}
+                  </h2>
+                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                    {lang === 'en'
+                      ? 'Explore upcoming online and in-person events organized by the school and manage your invitations.'
+                      : lang === 'pt'
+                      ? 'Explore os próximos eventos online e presenciais organizados pela escola e gerencie seus convites.'
+                      : 'Découvrez les prochains événements en ligne et en présentiel organisés par l’école et suivez vos invitations.'}
+                  </p>
+                </div>
+
+                {isLoadingEvents ? (
+                  <div style={{ padding: '1.5rem 0', color: '#64748b', fontSize: '0.9rem' }}>
+                    <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px' }}></i>
+                    {lang === 'en' ? 'Loading events...' : lang === 'pt' ? 'Carregando eventos...' : 'Chargement des événements...'}
+                  </div>
+                ) : portalEvents.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: '#64748b' }}>
+                    {lang === 'en' ? 'No events published yet.' : lang === 'pt' ? 'Nenhum evento publicado.' : 'Aucun événement publié pour le moment.'}
+                  </p>
+                ) : (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                      gap: '1.25rem',
+                      alignItems: 'stretch',
+                    }}
+                  >
+                    {portalEvents.map((ev) => {
+                      const part = ev.participation;
+                      const statusMeta = getEventStatusMeta(part);
+                      const dateBadge = parseEventDateBadge(ev.starts_at);
+                      const modalityLabel = ev.requires_invitation
+                        ? ev.allow_exchange
+                          ? lang === 'en'
+                            ? 'Invitation with discussion'
+                            : lang === 'pt'
+                            ? 'Convite com discussão'
+                            : 'Invitation avec échange'
+                          : lang === 'en'
+                          ? 'Invitation via direct payment'
+                          : lang === 'pt'
+                          ? 'Convite por pagamento direto'
+                          : 'Invitation par paiement direct'
+                        : lang === 'en'
+                        ? 'Open access · No invitation required'
+                        : lang === 'pt'
+                        ? 'Acesso livre · Sem convite'
+                        : 'Accès libre · Sans invitation';
+
+                      return (
+                        <article
+                          key={ev.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setActiveEventDetailId(ev.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setActiveEventDetailId(ev.id);
+                            }
+                          }}
+                          style={{
+                            background: '#ffffff',
+                            borderRadius: '12px',
+                            border: part ? '1.5px solid #0056d2' : '1px solid #e2e8f0',
+                            overflow: 'hidden',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            height: '100%',
+                            cursor: 'pointer',
+                            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+                            transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-3px)';
+                            e.currentTarget.style.boxShadow = '0 10px 24px rgba(15, 23, 42, 0.09)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 1px 3px rgba(15, 23, 42, 0.05)';
+                          }}
+                        >
+                          {/* Couverture (image admin si présente, sinon bandeau calendrier sobre dédié aux événements) */}
+                          <div
+                            onClick={() => setActiveEventDetailId(ev.id)}
+                            style={{
+                              position: 'relative',
+                              height: '148px',
+                              background: ev.cover_image_url
+                                ? '#f1f5f9'
+                                : 'linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%)',
+                              borderBottom: '1px solid #f1f5f9',
+                              overflow: 'hidden',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {ev.cover_image_url ? (
+                              <img
+                                src={ev.cover_image_url}
+                                alt={ev.title}
+                                loading="lazy"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
+                            ) : dateBadge ? (
+                              <div
+                                style={{
+                                  width: '74px',
+                                  borderRadius: '12px',
+                                  background: '#ffffff',
+                                  border: '1px solid #e2e8f0',
+                                  boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
+                                  overflow: 'hidden',
+                                  textAlign: 'center',
+                                }}
+                              >
+                                <div style={{ background: '#0056d2', color: '#ffffff', fontSize: '0.68rem', fontWeight: 700, padding: '0.22rem 0', letterSpacing: '0.06em' }}>
+                                  {dateBadge.month}
+                                </div>
+                                <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15, padding: '0.32rem 0 0.1rem' }}>
+                                  {dateBadge.day}
+                                </div>
+                                <div style={{ fontSize: '0.66rem', color: '#64748b', paddingBottom: '0.3rem', fontWeight: 600 }}>
+                                  {dateBadge.year}
+                                </div>
+                              </div>
+                            ) : (
+                              <i className={`fa-solid ${ev.event_type === 'online' ? 'fa-video' : 'fa-calendar-days'}`} style={{ fontSize: '2.1rem', color: '#94a3b8' }}></i>
+                            )}
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: '10px',
+                                right: '10px',
+                                background: 'rgba(15, 23, 42, 0.78)',
+                                backdropFilter: 'blur(4px)',
+                                color: '#ffffff',
+                                fontSize: '0.72rem',
+                                fontWeight: 600,
+                                padding: '0.22rem 0.58rem',
+                                borderRadius: '6px',
+                              }}
+                            >
+                              {ev.event_type === 'online'
+                                ? lang === 'en' ? 'Online' : lang === 'pt' ? 'Online' : 'En ligne'
+                                : lang === 'en' ? 'In-Person' : lang === 'pt' ? 'Presencial' : 'Présentiel'}
+                            </span>
+                          </div>
+
+                          {/* Corps de la carte (hauteur uniforme) */}
+                          <div style={{ padding: '1rem 1.15rem 1.15rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                            <div
+                              style={{
+                                fontSize: '0.78rem',
+                                fontWeight: 600,
+                                color: '#64748b',
+                                marginBottom: '0.45rem',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                              title={[ev.starts_at, ev.location].filter(Boolean).join(' · ')}
+                            >
+                              {[ev.starts_at, ev.location].filter(Boolean).join(' · ')}
+                            </div>
+
+                            <h4
+                              onClick={() => setActiveEventDetailId(ev.id)}
+                              style={{
+                                margin: '0 0 0.45rem',
+                                fontSize: '1rem',
+                                fontWeight: 700,
+                                color: '#0f172a',
+                                lineHeight: 1.35,
+                                cursor: 'pointer',
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                                overflow: 'hidden',
+                                minHeight: '2.7em',
+                              }}
+                            >
+                              {ev.title}
+                            </h4>
+
+                            {ev.description && (
+                              <p
+                                style={{
+                                  margin: '0 0 0.85rem',
+                                  fontSize: '0.82rem',
+                                  color: '#64748b',
+                                  lineHeight: 1.5,
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 3,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                }}
+                              >
+                                {ev.description}
+                              </p>
+                            )}
+
+                            <div style={{ marginTop: 'auto', fontSize: '0.78rem', color: '#475569', paddingTop: '0.35rem' }}>
+                              {modalityLabel}
+                            </div>
+
+                            {/* Pied de carte aligné sur toutes les cartes */}
+                            <div
+                              style={{
+                                marginTop: '0.85rem',
+                                paddingTop: '0.85rem',
+                                borderTop: '1px solid #f1f5f9',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '0.65rem',
+                              }}
+                            >
+                              <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                                {ev.requires_invitation && ev.invitation_price
+                                  ? formatMoney(ev.invitation_price, ev.currency || currencyCode)
+                                  : lang === 'en' ? 'Free' : lang === 'pt' ? 'Gratuito' : 'Gratuit'}
+                              </span>
+
+                              {part ? (
+                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: statusMeta?.color || '#0056d2' }}>
+                                  {statusMeta?.label}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={requestingEventId === ev.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRequestEvent(ev.id);
+                                  }}
+                                  style={{
+                                    background: '#0056d2',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '0.52rem 1rem',
+                                    fontSize: '0.82rem',
+                                    fontWeight: 700,
+                                    cursor: requestingEventId === ev.id ? 'default' : 'pointer',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {requestingEventId === ev.id ? (
+                                    <i className="fa-solid fa-spinner fa-spin"></i>
+                                  ) : ev.requires_invitation ? (
+                                    lang === 'en' ? 'Request' : lang === 'pt' ? 'Solicitar' : 'Demander'
+                                  ) : (
+                                    lang === 'en' ? 'Join' : lang === 'pt' ? 'Participar' : 'Participer'
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* MODALE DE DÉTAILS COMPLETS DE L'ÉVÉNEMENT (Confirmation, Visio, Paiement, Invitation, Échange) */}
+                {activeDetailEvent && (() => {
+                  const ev = activeDetailEvent;
+                  const part = ev.participation;
+                  const statusMeta = getEventStatusMeta(part);
+                  const dateBadge = parseEventDateBadge(ev.starts_at);
 
                   return (
-                    <>
-                      {/* 1. Attestation d'Inscription sécurisée (QR Code automatique après paiement) */}
-                      {hasPaidAtLeastOne && latestEnrollment?.certificate_code ? (
-                        <button
-                          type="button"
-                          onClick={handleOpenSecureCertificate}
-                          className="portal-doc-entry"
-                          style={{ width: '100%', textAlign: 'left', background: '#ffffff', cursor: 'pointer' }}
+                    <div
+                      onClick={() => setActiveEventDetailId(null)}
+                      style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        backdropFilter: 'blur(3px)',
+                        zIndex: 1300,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '1.25rem',
+                      }}
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          width: 'min(640px, 100%)',
+                          maxHeight: '90vh',
+                          overflowY: 'auto',
+                          background: '#ffffff',
+                          borderRadius: '14px',
+                          border: '1px solid #e2e8f0',
+                          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+                        }}
+                      >
+                        {/* Couverture + bouton fermer */}
+                        <div
+                          style={{
+                            position: 'relative',
+                            height: ev.cover_image_url ? '190px' : '110px',
+                            background: ev.cover_image_url ? '#f1f5f9' : 'linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%)',
+                            borderBottom: '1px solid #f1f5f9',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            overflow: 'hidden',
+                          }}
                         >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-qrcode portal-doc-icon-red" style={{ color: '#059669' }}></i>
+                          {ev.cover_image_url ? (
+                            <img src={ev.cover_image_url} alt={ev.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : dateBadge ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#0f172a' }}>
+                              <div style={{ width: '54px', borderRadius: '10px', background: '#ffffff', border: '1px solid #e2e8f0', overflow: 'hidden', textAlign: 'center' }}>
+                                <div style={{ background: '#0056d2', color: '#ffffff', fontSize: '0.62rem', fontWeight: 700, padding: '2px 0' }}>{dateBadge.month}</div>
+                                <div style={{ fontSize: '1.25rem', fontWeight: 800, padding: '3px 0' }}>{dateBadge.day}</div>
+                              </div>
+                              <div>
+                                <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>{ev.starts_at}</div>
+                                <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                                  {ev.event_type === 'online'
+                                    ? lang === 'en' ? 'Online event' : lang === 'pt' ? 'Evento online' : 'Événement en ligne'
+                                    : lang === 'en' ? 'In-person event' : lang === 'pt' ? 'Evento presencial' : 'Événement en présentiel'}
+                                </div>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveEventDetailId(null)}
+                            aria-label="Fermer"
+                            style={{
+                              position: 'absolute',
+                              top: '12px',
+                              right: '12px',
+                              width: '34px',
+                              height: '34px',
+                              borderRadius: '50%',
+                              border: '1px solid #e2e8f0',
+                              background: '#ffffff',
+                              color: '#334155',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.95rem',
+                            }}
+                          >
+                            <i className="fa-solid fa-xmark"></i>
+                          </button>
+                        </div>
+
+                        {/* Contenu détaillé */}
+                        <div style={{ padding: '1.4rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                                {ev.event_type === 'online'
+                                  ? lang === 'en' ? 'Online' : lang === 'pt' ? 'Online' : 'En ligne'
+                                  : lang === 'en' ? 'In-Person' : lang === 'pt' ? 'Presencial' : 'Présentiel'}
+                                {ev.starts_at ? ` · ${ev.starts_at}` : ''}
+                              </span>
+                              {statusMeta && (
+                                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: statusMeta.color }}>
+                                  {statusMeta.label}
+                                </span>
+                              )}
+                            </div>
+
+                            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.22rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.3 }}>
+                              {ev.title}
+                            </h3>
+
+                            {ev.location && (
+                              <div style={{ fontSize: '0.84rem', color: '#475569', marginBottom: '0.6rem' }}>
+                                <i className="fa-solid fa-location-dot" style={{ marginRight: '6px', color: '#64748b' }}></i>
+                                {ev.location}
+                              </div>
+                            )}
+
+                            {ev.description && (
+                              <p style={{ margin: 0, fontSize: '0.88rem', color: '#475569', lineHeight: 1.6 }}>
+                                {ev.description}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Infos pratiques & tarif */}
+                          <div
+                            style={{
+                              paddingTop: '0.95rem',
+                              borderTop: '1px solid #f1f5f9',
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '0.75rem',
+                            }}
+                          >
                             <div>
-                              <div className="title">{pt.doc1Title}</div>
-                              <div className="status">
-                                {lang === 'en'
-                                  ? `Verified QR Code · Ref: ${latestEnrollment.certificate_code}`
+                              <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                                {ev.requires_invitation
+                                  ? ev.allow_exchange
+                                    ? lang === 'en' ? 'Invitation with discussion' : lang === 'pt' ? 'Convite com discussão' : 'Invitation avec échange'
+                                    : lang === 'en' ? 'Invitation via direct payment' : lang === 'pt' ? 'Convite por pagamento direto' : 'Invitation par paiement direct'
+                                  : lang === 'en' ? 'Open access · No invitation required' : lang === 'pt' ? 'Acesso livre · Sem convite' : 'Accès libre · Sans invitation'}
+                              </div>
+                              <div style={{ fontSize: '1.12rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                                {ev.requires_invitation && ev.invitation_price
+                                  ? formatMoney(ev.invitation_price, ev.currency || currencyCode)
+                                  : lang === 'en' ? 'Free' : lang === 'pt' ? 'Gratuito' : 'Gratuit'}
+                              </div>
+                            </div>
+
+                            {!part && (
+                              <button
+                                type="button"
+                                disabled={requestingEventId === ev.id}
+                                onClick={() => handleRequestEvent(ev.id)}
+                                style={{
+                                  background: '#0056d2',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  padding: '0.62rem 1.25rem',
+                                  fontSize: '0.86rem',
+                                  fontWeight: 700,
+                                  cursor: requestingEventId === ev.id ? 'default' : 'pointer',
+                                }}
+                              >
+                                {requestingEventId === ev.id
+                                  ? '...'
+                                  : ev.requires_invitation
+                                  ? lang === 'en' ? 'Request to participate' : lang === 'pt' ? 'Solicitar participação' : 'Demander à participer'
+                                  : lang === 'en' ? 'Confirm participation' : lang === 'pt' ? 'Confirmar participação' : 'Confirmer ma participation'}
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Détails de confirmation / accès quand déjà inscrit */}
+                          {part && (
+                            <div style={{ paddingTop: '0.95rem', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                              {/* Message clair sur l'étape actuelle */}
+                              <div style={{ fontSize: '0.84rem', color: '#334155', background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                {part.status === 'confirmed'
+                                  ? lang === 'en'
+                                    ? 'Your participation is confirmed. Keep this date in your calendar and use the access details below.'
+                                    : lang === 'pt'
+                                    ? 'Sua participação está confirmada. Guarde esta data e utilize os detalhes de acesso abaixo.'
+                                    : 'Votre participation est bien confirmée. Notez la date et utilisez les informations d’accès ci-dessous le jour de l’événement.'
+                                  : part.status === 'pending'
+                                  ? lang === 'en'
+                                    ? 'Your participation request has been sent to the school. You will be notified as soon as it is reviewed.'
+                                    : lang === 'pt'
+                                    ? 'Sua solicitação foi enviada à escola. Você será notificado assim que for analisada.'
+                                    : 'Votre demande de participation a bien été transmise à l’école. Vous recevrez une notification dès qu’elle sera traitée.'
+                                  : part.status === 'accepted'
+                                  ? lang === 'en'
+                                    ? 'Your request was accepted. Use the chat below to discuss your invitation details before payment.'
+                                    : lang === 'pt'
+                                    ? 'Sua solicitação foi aceita. Use o chat abaixo para combinar os detalhes antes do pagamento.'
+                                    : 'Votre demande a été acceptée. Échangez ci-dessous avec l’école sur les modalités de votre invitation.'
+                                  : part.status === 'payment_sent'
+                                  ? lang === 'en'
+                                    ? 'Your payment link is ready. Complete the payment to receive your official invitation document.'
+                                    : lang === 'pt'
+                                    ? 'Seu link de pagamento está pronto. Conclua o pagamento para receber o convite oficial.'
+                                    : 'Votre lien de paiement est prêt. Finalisez le règlement pour recevoir votre fiche d’invitation officielle.'
+                                  : part.status === 'paid'
+                                  ? lang === 'en'
+                                    ? 'Payment confirmed! The school is preparing your official invitation document.'
+                                    : lang === 'pt'
+                                    ? 'Pagamento confirmado! A escola está preparando seu documento oficial de convite.'
+                                    : 'Paiement confirmé ! L’école prépare actuellement votre document d’invitation officiel.'
+                                  : lang === 'en'
+                                  ? 'Your official invitation document is ready to download below.'
                                   : lang === 'pt'
-                                  ? `QR Code Verificado · Ref: ${latestEnrollment.certificate_code}`
-                                  : `Sécurisée par QR Code · Réf : ${latestEnrollment.certificate_code}`}
+                                  ? 'Seu documento oficial de convite está pronto para download abaixo.'
+                                  : 'Votre document officiel d’invitation est prêt au téléchargement ci-dessous.'}
                               </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download} (PDF)
-                          </span>
-                        </button>
-                      ) : docAttestation?.file_url ? (
-                        <a
-                          href={docAttestation.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                            <div>
-                              <div className="title">{docAttestation.title}</div>
-                              <div className="status">
-                                {docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download}
-                          </span>
-                        </a>
-                      ) : (
-                        <div className="portal-doc-entry">
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                            <div>
-                              <div className="title">{pt.doc1Title}</div>
-                              <div className="status">{pt.doc1Sub}</div>
-                            </div>
-                          </div>
-                          <span className={hasPaidAtLeastOne ? 'portal-status-tag' : 'portal-badge-pending-tag'}>
-                            {hasPaidAtLeastOne
-                              ? lang === 'en'
-                                ? 'In Progress (Paid)'
-                                : lang === 'pt'
-                                ? 'Em emissão (Pago)'
-                                : 'En cours d’émission'
-                              : pt.doc1Badge}
-                          </span>
-                        </div>
-                      )}
-                      {hasPaidAtLeastOne && latestEnrollment?.certificate_code && docAttestation?.file_url && (
-                        <a
-                          href={docAttestation.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                            <div>
-                              <div className="title">{docAttestation.title}</div>
-                              <div className="status">
-                                {docAttestation.issued_at ? `Délivrée le ${docAttestation.issued_at}` : pt.doc1Sub}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download}
-                          </span>
-                        </a>
-                      )}
 
-                      {/* 2. Contrat & Garantie 85% */}
-                      {docContrat?.file_url ? (
-                        <a
-                          href={docContrat.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-shield" style={{ color: '#00a859', fontSize: '1.2rem' }}></i>
-                            <div>
-                              <div className="title">{docContrat.title}</div>
-                              <div className="status">
-                                {docContrat.issued_at ? `Délivré le ${docContrat.issued_at}` : pt.doc2Sub}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download}
-                          </span>
-                        </a>
-                      ) : (
-                        <div className="portal-doc-entry">
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-shield" style={{ color: '#00a859', fontSize: '1.2rem' }}></i>
-                            <div>
-                              <div className="title">{pt.doc2Title}</div>
-                              <div className="status">{pt.doc2Sub}</div>
-                            </div>
-                          </div>
-                          <span className="portal-badge-pending-tag">
-                            {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                          </span>
-                        </div>
-                      )}
+                              {/* Lien visio direct si confirmé */}
+                              {ev.meeting_url && ['confirmed', 'paid', 'invitation_sent'].includes(part.status) && (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                  <div style={{ minWidth: 0 }}>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                      {lang === 'en' ? 'Online access link' : lang === 'pt' ? 'Link de acesso online' : 'Lien de visioconférence'}
+                                    </div>
+                                    <div style={{ fontSize: '0.76rem', color: '#64748b', wordBreak: 'break-all', marginTop: '2px' }}>
+                                      {ev.meeting_url}
+                                    </div>
+                                  </div>
+                                  <a
+                                    href={ev.meeting_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#0056d2', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                                  >
+                                    {lang === 'en' ? 'Join event' : lang === 'pt' ? 'Entrar no evento' : 'Rejoindre'}
+                                  </a>
+                                </div>
+                              )}
 
-                      {/* 3. Fiche de Candidature */}
-                      {docFiche?.file_url ? (
-                        <a
-                          href={docFiche.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                            <div>
-                              <div className="title">{docFiche.title}</div>
-                              <div className="status">
-                                {docFiche.issued_at ? `Délivrée le ${docFiche.issued_at}` : `Réf ${candidateNumber}`}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download}
-                          </span>
-                        </a>
-                      ) : (
-                        <div className="portal-doc-entry">
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-pdf portal-doc-icon-red"></i>
-                            <div>
-                              <div className="title">{pt.doc3Title}</div>
-                              <div className="status">Réf {candidateNumber}</div>
-                            </div>
-                          </div>
-                          <span className="portal-badge-pending-tag">
-                            {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                          </span>
-                        </div>
-                      )}
+                              {/* Lien de paiement */}
+                              {part.status === 'payment_sent' && part.payment_link && (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                      {lang === 'en' ? 'Invitation payment' : lang === 'pt' ? 'Pagamento do convite' : 'Règlement de l’invitation'}
+                                    </div>
+                                    {part.payment_reference && (
+                                      <div style={{ fontSize: '0.76rem', color: '#64748b', fontFamily: '"Courier New", monospace', marginTop: '2px' }}>
+                                        Réf : {part.payment_reference}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <a
+                                      href={part.payment_link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#0056d2', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, textDecoration: 'none' }}
+                                    >
+                                      {lang === 'en' ? 'Pay now' : lang === 'pt' ? 'Pagar agora' : 'Payer maintenant'}
+                                    </a>
+                                    {part.payment_reference && (
+                                      <button
+                                        type="button"
+                                        disabled={verifyingEventPayId === part.id}
+                                        onClick={() => handleVerifyEventPay(part.id)}
+                                        style={{ padding: '0.48rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                                      >
+                                        {verifyingEventPayId === part.id ? '...' : lang === 'en' ? 'Check' : lang === 'pt' ? 'Verificar' : 'Vérifier'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
 
-                      {/* 4. Guide d'Installation & Visa */}
-                      {docGuide?.file_url ? (
-                        <a
-                          href={docGuide.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-book" style={{ color: '#1877f2', fontSize: '1.2rem' }}></i>
-                            <div>
-                              <div className="title">{docGuide.title}</div>
-                              <div className="status">
-                                {docGuide.issued_at ? `Délivré le ${docGuide.issued_at}` : pt.doc4Sub}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.consult}
-                          </span>
-                        </a>
-                      ) : (
-                        <div className="portal-doc-entry">
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-book" style={{ color: '#1877f2', fontSize: '1.2rem' }}></i>
-                            <div>
-                              <div className="title">{pt.doc4Title}</div>
-                              <div className="status">{pt.doc4Sub}</div>
-                            </div>
-                          </div>
-                          <span className="portal-badge-pending-tag">
-                            {lang === 'en' ? 'Pending' : lang === 'pt' ? 'Em preparação' : 'En préparation'}
-                          </span>
-                        </div>
-                      )}
+                              {/* Document d'invitation téléchargeable */}
+                              {part.invitation_document_url && (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                      {lang === 'en' ? 'Official Invitation Document' : lang === 'pt' ? 'Documento Oficial de Convite' : 'Fiche officielle d’invitation'}
+                                    </div>
+                                    <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '2px' }}>
+                                      {part.invitation_sent_at ? `Envoyée le ${part.invitation_sent_at}` : ev.title}
+                                      {part.admin_note ? ` · ${part.admin_note}` : ''}
+                                    </div>
+                                  </div>
+                                  <a
+                                    href={part.invitation_document_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download
+                                    style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#059669', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, textDecoration: 'none' }}
+                                  >
+                                    <i className="fa-solid fa-download" style={{ marginRight: '6px' }}></i>
+                                    {pt.download}
+                                  </a>
+                                </div>
+                              )}
 
-                      {/* Autres documents officiels envoyés par l'admin */}
-                      {extraDocs.map((doc) => (
-                        <a
-                          key={doc.id}
-                          href={doc.file_url || '#'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="portal-doc-entry"
-                        >
-                          <div className="portal-doc-info-block">
-                            <i className="fa-solid fa-file-circle-check" style={{ color: '#059669', fontSize: '1.2rem' }}></i>
-                            <div>
-                              <div className="title">{doc.title}</div>
-                              <div className="status">
-                                {doc.issued_at ? `Envoyé le ${doc.issued_at}` : 'Document officiel'}
-                              </div>
+                              {/* Fil de discussion (strictement si Option Échange activée & demande acceptée) */}
+                              {part.can_chat && (
+                                <div style={{ paddingTop: '0.5rem' }}>
+                                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.55rem' }}>
+                                    {lang === 'en' ? 'Discussion with the school' : lang === 'pt' ? 'Discussão com a escola' : 'Échange avec l’école'}
+                                  </div>
+                                  <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.75rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                    {part.messages.length === 0 ? (
+                                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                                        {lang === 'en'
+                                          ? 'Send a message to discuss the invitation details with the school.'
+                                          : lang === 'pt'
+                                          ? 'Envie uma mensagem para combinar os detalhes do convite com a escola.'
+                                          : 'Envoyez un message ci-dessous pour discuter des modalités de votre invitation avec l’école.'}
+                                      </div>
+                                    ) : (
+                                      part.messages.map((m) => (
+                                        <div
+                                          key={m.id}
+                                          style={{
+                                            alignSelf: m.sender_role === 'student' ? 'flex-end' : 'flex-start',
+                                            maxWidth: '82%',
+                                            padding: '0.55rem 0.85rem',
+                                            borderRadius: '10px',
+                                            background: m.sender_role === 'student' ? '#0056d2' : '#ffffff',
+                                            color: m.sender_role === 'student' ? '#ffffff' : '#0f172a',
+                                            border: m.sender_role === 'student' ? 'none' : '1px solid #e2e8f0',
+                                            fontSize: '0.82rem',
+                                          }}
+                                        >
+                                          <div style={{ fontSize: '0.68rem', opacity: 0.78, marginBottom: '2px', fontWeight: 600 }}>
+                                            {m.sender_role === 'student' ? 'Vous' : 'École'} {m.created_at ? `· ${m.created_at}` : ''}
+                                          </div>
+                                          <div>{m.message}</div>
+                                        </div>
+                                      ))
+                                    )}
+                                  </div>
+
+                                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                    <input
+                                      type="text"
+                                      value={eventMessageDrafts[part.id] || ''}
+                                      onChange={(e) => setEventMessageDrafts((prev) => ({ ...prev, [part.id]: e.target.value }))}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          handleSendEventMsg(part.id, ev.id);
+                                        }
+                                      }}
+                                      placeholder={lang === 'en' ? 'Write your message...' : lang === 'pt' ? 'Escreva sua mensagem...' : 'Écrivez votre message...'}
+                                      style={{ flex: 1, padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', fontSize: '0.84rem' }}
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={sendingMsgParticipationId === part.id}
+                                      onClick={() => handleSendEventMsg(part.id, ev.id)}
+                                      style={{ padding: '0.55rem 1rem', borderRadius: '8px', border: 'none', background: '#0056d2', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                      {sendingMsgParticipationId === part.id ? '...' : lang === 'en' ? 'Send' : lang === 'pt' ? 'Enviar' : 'Envoyer'}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </div>
-                          <span className="portal-btn-download-pill">
-                            <i className="fa-solid fa-download"></i> {pt.download}
-                          </span>
-                        </a>
-                      ))}
-                    </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   );
                 })()}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ONGLET 7 : REQUESTS */}
           {activeTab === 'requests' && (

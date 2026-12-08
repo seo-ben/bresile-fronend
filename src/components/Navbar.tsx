@@ -77,6 +77,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
               {lang === 'en' ? 'How it works' : lang === 'pt' ? 'Como funciona' : 'Comment ça marche'}
             </a>
             <a href="/#partenaires" className="header-link">{t.nav.universities}</a>
+            <Link to="/evenements" className="header-link">
+              {lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}
+            </Link>
             {!isLoggedIn && (
               <Link to="/connexion" className="header-link">{t.nav.login}</Link>
             )}
@@ -201,6 +204,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
                 <i className="fa-solid fa-building-columns"></i>
                 <span>{t.nav.drawerUniversities}</span>
               </a>
+              <Link to="/evenements" className="drawer-link-item" onClick={handleNavClick}>
+                <i className="fa-solid fa-calendar-days"></i>
+                <span>{lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}</span>
+              </Link>
               <a href="#garantie" className="drawer-link-item" onClick={handleNavClick}>
                 <i className="fa-solid fa-shield-halved"></i>
                 <span>{t.nav.drawerGuarantee}</span>
