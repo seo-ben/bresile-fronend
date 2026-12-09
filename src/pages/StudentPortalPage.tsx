@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import './StudentPortalPage.css';
 import { API_ENDPOINTS } from '../config/api';
@@ -830,6 +830,7 @@ export const StudentPortalPage: React.FC = () => {
       user_note?: string | null;
       payment_link?: string | null;
       payment_reference?: string | null;
+      can_pay_by_card?: boolean;
       paid_at?: string | null;
       invitation_document_url?: string | null;
       invitation_sent_at?: string | null;
@@ -849,6 +850,174 @@ export const StudentPortalPage: React.FC = () => {
   const [eventMessageDrafts, setEventMessageDrafts] = useState<Record<number, string>>({});
   const [sendingMsgParticipationId, setSendingMsgParticipationId] = useState<number | null>(null);
   const [verifyingEventPayId, setVerifyingEventPayId] = useState<number | null>(null);
+  const [payingEventCardId, setPayingEventCardId] = useState<number | null>(null);
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [eventModalTab, setEventModalTab] = useState<'details' | 'chat'>('details');
+  const [isMsgMenuOpen, setIsMsgMenuOpen] = useState(false);
+  const [seenEventMsgMap, setSeenEventMsgMap] = useState<Record<number, number>>(() => {
+    try {
+      const raw = localStorage.getItem('portal_seen_event_msgs');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const notifDropdownRef = useRef<HTMLDivElement | null>(null);
+  const msgDropdownRef = useRef<HTMLDivElement | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement | null>(null);
+
+  const markEventMessagesSeen = (eventId: number, messages?: Array<{ id: number; sender_role: string }>) => {
+    if (!messages || messages.length === 0) return;
+    const maxId = messages.reduce((acc, m) => Math.max(acc, m.id), 0);
+    if (!maxId) return;
+    setSeenEventMsgMap((prev) => {
+      if ((prev[eventId] || 0) >= maxId) return prev;
+      const next = { ...prev, [eventId]: maxId };
+      try {
+        localStorage.setItem('portal_seen_event_msgs', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const openEventChat = (eventId: number) => {
+    const found = portalEvents.find((e) => e.id === eventId);
+    if (found?.participation?.messages) {
+      markEventMessagesSeen(eventId, found.participation.messages);
+    }
+    setIsMsgMenuOpen(false);
+    setActiveTab('events');
+    setActiveEventDetailId(eventId);
+    setEventModalTab('chat');
+  };
+
+  // Fils de discussion actifs pour l'icône Messages de la navbar
+  const eventThreads = portalEvents
+    .filter((ev) => Boolean(ev.participation?.can_chat))
+    .map((ev) => {
+      const msgs = ev.participation?.messages || [];
+      const seenId = seenEventMsgMap[ev.id] || 0;
+      const unreadCount = msgs.filter((m) => m.sender_role !== 'student' && m.id > seenId).length;
+      const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+      return {
+        eventId: ev.id,
+        title: ev.title,
+        unreadCount,
+        totalCount: msgs.length,
+        lastMsg,
+      };
+    })
+    .sort((a, b) => (b.lastMsg?.id || 0) - (a.lastMsg?.id || 0));
+
+  const totalUnreadEventMsgs = eventThreads.reduce((sum, t) => sum + t.unreadCount, 0);
+
+  // Auto-scroll en bas de la conversation quand on ouvre l'onglet Échange ou reçoit un message
+  useEffect(() => {
+    if (activeEventDetailId && eventModalTab === 'chat') {
+      const ev = portalEvents.find((e) => e.id === activeEventDetailId);
+      if (ev?.participation?.messages) {
+        markEventMessagesSeen(ev.id, ev.participation.messages);
+      }
+      window.setTimeout(() => {
+        chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    }
+  }, [activeEventDetailId, eventModalTab, portalEvents]);
+
+  // Fermer le menu notifications ou messages au clic en dehors ou avec Échap
+  useEffect(() => {
+    if (!isNotifOpen && !isMsgMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (isNotifOpen && notifDropdownRef.current && !notifDropdownRef.current.contains(event.target as Node)) {
+        setIsNotifOpen(false);
+      }
+      if (isMsgMenuOpen && msgDropdownRef.current && !msgDropdownRef.current.contains(event.target as Node)) {
+        setIsMsgMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsNotifOpen(false);
+        setIsMsgMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isNotifOpen, isMsgMenuOpen]);
+
+  // Vérification automatique du retour de paiement par carte pour un événement
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const evPayStatus = params.get('event_payment');
+    const partId = params.get('participation_id');
+    const sessId = params.get('session_id');
+    const token = localStorage.getItem('student_token');
+
+    if (evPayStatus === 'success' && partId && sessId && token) {
+      fetch(API_ENDPOINTS.eventVerifyCardCheckout(Number(partId)), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ session_id: sessId }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload) => {
+          if (payload?.data?.paid) {
+            toast.success(payload?.message || 'Paiement confirmé !');
+            loadPortalEvents();
+            loadNotifications();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete('event_payment');
+          clean.searchParams.delete('participation_id');
+          clean.searchParams.delete('session_id');
+          clean.searchParams.set('tab', 'events');
+          window.history.replaceState({}, '', clean.toString());
+        });
+    } else if (evPayStatus === 'cancelled') {
+      toast.info('Paiement annulé.');
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('event_payment');
+      window.history.replaceState({}, '', clean.toString());
+    }
+  }, []);
+
+  const handleEventCardPay = async (participationId: number) => {
+    const token = localStorage.getItem('student_token');
+    if (!token) return;
+    setPayingEventCardId(participationId);
+    try {
+      const res = await fetch(API_ENDPOINTS.eventCardCheckout(participationId), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const payload = await res.json();
+      if (res.ok && payload?.data?.checkout_url) {
+        window.location.href = payload.data.checkout_url;
+      } else {
+        toast.error(payload?.message || 'Impossible d’initialiser le paiement par carte.');
+      }
+    } catch {
+      toast.error('Impossible de contacter le serveur de paiement.');
+    } finally {
+      setPayingEventCardId(null);
+    }
+  };
 
   const loadPortalEvents = () => {
     const token = localStorage.getItem('student_token');
@@ -1068,7 +1237,8 @@ export const StudentPortalPage: React.FC = () => {
     amount: number,
     description: string,
     currency = 'EUR',
-    purpose: 'service_fee' | 'level_fee' = 'level_fee'
+    purpose: 'service_fee' | 'level_fee' | 'combined_initial' = 'level_fee',
+    serviceFeeAmount = 0
   ) => {
     const token = localStorage.getItem('student_token');
     if (!token) {
@@ -1098,6 +1268,7 @@ export const StudentPortalPage: React.FC = () => {
         body: JSON.stringify({
           enrollment_id: latestEnrollment?.id || undefined,
           amount,
+          service_fee_amount: serviceFeeAmount > 0 ? serviceFeeAmount : 0,
           currency,
           description,
           purpose,
@@ -1542,7 +1713,8 @@ export const StudentPortalPage: React.FC = () => {
     amount: number,
     description: string,
     currency = 'EUR',
-    purpose: 'service_fee' | 'level_fee' = 'level_fee'
+    purpose: 'service_fee' | 'level_fee' | 'combined_initial' = 'level_fee',
+    serviceFeeAmount = 0
   ) => {
     setIsProcessingStripe(true);
     const token = localStorage.getItem('student_token');
@@ -1557,6 +1729,7 @@ export const StudentPortalPage: React.FC = () => {
         body: JSON.stringify({
           enrollment_id: latestEnrollment?.id || 85,
           amount: amount,
+          service_fee_amount: serviceFeeAmount > 0 ? serviceFeeAmount : 0,
           currency: currency,
           description: description,
           purpose: purpose,
@@ -1855,7 +2028,6 @@ export const StudentPortalPage: React.FC = () => {
   const serviceFee =
     latestEnrollment?.service_fee !== undefined ? Number(latestEnrollment.service_fee) : 150;
   const serviceFeePaid = Boolean(latestEnrollment?.service_fee_paid) || serviceFee <= 0;
-  const serviceFeePaidAt = latestEnrollment?.service_fee_paid_at || null;
   const totalPrice =
     (latestEnrollment?.total_price && Number(latestEnrollment.total_price) > 0
       ? Number(latestEnrollment.total_price)
@@ -1967,13 +2139,6 @@ export const StudentPortalPage: React.FC = () => {
     return `${formatted} €`;
   };
 
-  const payFullActionText =
-    lang === 'en'
-      ? `Pay ${formatMoney(totalPrice)}`
-      : lang === 'pt'
-        ? `Pagar ${formatMoney(totalPrice)}`
-        : `Payer ${formatMoney(totalPrice)}`;
-
   const payInst1ActionText =
     lang === 'en'
       ? `Pay ${formatMoney(inst1Amount)}`
@@ -2066,7 +2231,7 @@ export const StudentPortalPage: React.FC = () => {
             onClick={() => setActiveTab('events')}
           >
             <i className="fa-solid fa-calendar-days"></i>
-            <span>{lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}</span>
+            <span>{lang === 'en' ? 'Brazilian Culture' : lang === 'pt' ? 'Cultura Brasileira' : 'Culture Brésilienne'}</span>
           </button>
 
           <button
@@ -2123,15 +2288,194 @@ export const StudentPortalPage: React.FC = () => {
               {activeTab === 'payments' && pt.topPayments}
               {activeTab === 'courses' && pt.topCourses}
               {activeTab === 'visa' && pt.topVisa}
-              {activeTab === 'events' && (lang === 'en' ? 'Events & Invitations' : lang === 'pt' ? 'Eventos & Convites' : 'Événements & Invitations')}
+              {activeTab === 'events' && (lang === 'en' ? 'Culture' : lang === 'pt' ? 'Cultura' : 'Culture')}
               {activeTab === 'requests' && pt.topRequests}
               {activeTab === 'refund' && pt.topRefund}
             </h1>
           </div>
 
           <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', position: 'relative' }}>
+            {/* Icône Messages (Échanges Culture Brésilienne) dans la navbar */}
+            <div ref={msgDropdownRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isMsgMenuOpen;
+                  setIsMsgMenuOpen(next);
+                  setIsNotifOpen(false);
+                  if (next) loadPortalEvents();
+                }}
+                aria-label="Messages"
+                title={lang === 'en' ? 'Messages' : lang === 'pt' ? 'Mensagens' : 'Messages'}
+                style={{
+                  position: 'relative',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  border: '1px solid #e2e8f0',
+                  background: isMsgMenuOpen ? '#eff6ff' : '#ffffff',
+                  color: isMsgMenuOpen ? '#0056d2' : '#334155',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1rem',
+                }}
+              >
+                <i className="fa-regular fa-comment-dots"></i>
+                {totalUnreadEventMsgs > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-5px',
+                      right: '-5px',
+                      minWidth: '18px',
+                      height: '18px',
+                      padding: '0 4px',
+                      borderRadius: '999px',
+                      background: '#dc2626',
+                      color: '#ffffff',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
+                    }}
+                  >
+                    {totalUnreadEventMsgs > 9 ? '9+' : totalUnreadEventMsgs}
+                  </span>
+                )}
+              </button>
+
+              {isMsgMenuOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '46px',
+                    right: 0,
+                    width: 'min(360px, 88vw)',
+                    maxHeight: '420px',
+                    overflowY: 'auto',
+                    background: '#ffffff',
+                    borderRadius: '14px',
+                    border: '1px solid #cbd5e1',
+                    boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
+                    zIndex: 1200,
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '0.85rem 1rem',
+                      borderBottom: '1px solid #e2e8f0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      position: 'sticky',
+                      top: 0,
+                      background: '#ffffff',
+                      zIndex: 2,
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.88rem', color: '#0f172a' }}>
+                      {lang === 'en' ? 'Messages' : lang === 'pt' ? 'Mensagens' : 'Messages'}
+                      {totalUnreadEventMsgs > 0 ? ` (${totalUnreadEventMsgs})` : ''}
+                    </strong>
+                  </div>
+
+                  {eventThreads.length === 0 ? (
+                    <div style={{ padding: '1.75rem 1rem', textAlign: 'center', color: '#64748b', fontSize: '0.84rem' }}>
+                      {lang === 'en'
+                        ? 'No active discussions yet.'
+                        : lang === 'pt'
+                        ? 'Nenhuma conversa ativa no momento.'
+                        : 'Aucun échange en cours pour le moment.'}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {eventThreads.map((t) => (
+                        <button
+                          key={t.eventId}
+                          type="button"
+                          onClick={() => openEventChat(t.eventId)}
+                          style={{
+                            width: '100%',
+                            textAlign: 'left',
+                            border: 'none',
+                            borderBottom: '1px solid #f1f5f9',
+                            background: t.unreadCount > 0 ? '#f0f7ff' : '#ffffff',
+                            padding: '0.85rem 1rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '0.7rem',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              borderRadius: '50%',
+                              background: t.unreadCount > 0 ? '#dbeafe' : '#f1f5f9',
+                              color: t.unreadCount > 0 ? '#0056d2' : '#64748b',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              fontSize: '0.85rem',
+                            }}
+                          >
+                            <i className="fa-solid fa-comments"></i>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <strong
+                                style={{
+                                  fontSize: '0.82rem',
+                                  color: '#0f172a',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {t.title}
+                              </strong>
+                              {t.unreadCount > 0 && (
+                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0056d2', flexShrink: 0 }} />
+                              )}
+                            </div>
+                            <p
+                              style={{
+                                margin: '3px 0 3px',
+                                fontSize: '0.78rem',
+                                color: '#475569',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {t.lastMsg
+                                ? `${t.lastMsg.sender_role === 'student' ? 'Vous : ' : 'École : '}${t.lastMsg.message}`
+                                : lang === 'en'
+                                ? 'Discussion open — click to write'
+                                : lang === 'pt'
+                                ? 'Conversa aberta — clique para escrever'
+                                : 'Échange ouvert — cliquez pour écrire'}
+                            </p>
+                            {t.lastMsg?.created_at && (
+                              <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{t.lastMsg.created_at}</span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Cloche de Notifications In-App */}
-            <div style={{ position: 'relative' }}>
+            <div ref={notifDropdownRef} style={{ position: 'relative' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -2353,7 +2697,7 @@ export const StudentPortalPage: React.FC = () => {
               onClick={() => setActiveTab('events')}
             >
               <i className="fa-solid fa-calendar-days"></i>
-              <span>{lang === 'en' ? 'Events' : lang === 'pt' ? 'Eventos' : 'Événements'}</span>
+              <span>{lang === 'en' ? 'Culture' : lang === 'pt' ? 'Cultura' : 'Culture'}</span>
             </button>
             <button
               type="button"
@@ -3898,25 +4242,45 @@ export const StudentPortalPage: React.FC = () => {
               ) : (
                 (() => {
                   const summaryCover = selectedCourse?.cover_image_url || null;
+                  const pendingServiceFee = serviceFee > 0 && !serviceFeePaid ? serviceFee : 0;
+                  const fullTuitionDue = remainingAmount > 0 ? remainingAmount : totalPrice;
+                  const fullCombinedAmount = Math.round((fullTuitionDue + pendingServiceFee) * 100) / 100;
+                  const inst1CombinedAmount = Math.round((inst1Amount + pendingServiceFee) * 100) / 100;
 
                   const installmentsList = [
                     {
                       key: 'inst1',
                       title: pt.inst1Title,
-                      amount: inst1Amount,
+                      amount: inst1Status === 'paid' ? inst1Amount : inst1CombinedAmount,
+                      serviceFeeIncluded: inst1Status === 'paid' ? 0 : pendingServiceFee,
                       status: inst1Status,
                       canPay: inst1Status !== 'paid',
                       dueText:
                         inst1Status === 'paid' && rawInstallments[0]?.paid_at
                           ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglée le'} ${rawInstallments[0].paid_at}`
                           : pt.inst1Due,
-                      desc: pt.inst1Desc,
-                      actionLabel: payInst1ActionText,
+                      desc:
+                        inst1Status !== 'paid' && pendingServiceFee > 0
+                          ? lang === 'en'
+                            ? `Includes ${formatMoney(pendingServiceFee)} service fee + ${formatMoney(inst1Amount)} tuition (2 separate invoices issued).`
+                            : lang === 'pt'
+                            ? `Inclui ${formatMoney(pendingServiceFee)} de taxa de serviço + ${formatMoney(inst1Amount)} de mensalidade (2 faturas emitidas).`
+                            : `Inclut ${formatMoney(pendingServiceFee)} de frais de service + ${formatMoney(inst1Amount)} de scolarité (2 factures distinctes délivrées).`
+                          : pt.inst1Desc,
+                      actionLabel:
+                        inst1Status !== 'paid' && pendingServiceFee > 0
+                          ? lang === 'en'
+                            ? `Pay ${formatMoney(inst1CombinedAmount)}`
+                            : lang === 'pt'
+                            ? `Pagar ${formatMoney(inst1CombinedAmount)}`
+                            : `Payer ${formatMoney(inst1CombinedAmount)}`
+                          : payInst1ActionText,
                     },
                     {
                       key: 'inst2',
                       title: pt.inst2Title,
                       amount: inst2Amount,
+                      serviceFeeIncluded: 0,
                       status: inst2Status,
                       canPay: inst1Status === 'paid' && inst2Status !== 'paid',
                       dueText: pt.inst2Due,
@@ -3932,6 +4296,7 @@ export const StudentPortalPage: React.FC = () => {
                       key: 'inst3',
                       title: pt.inst3Title,
                       amount: inst3Amount,
+                      serviceFeeIncluded: 0,
                       status: inst3Status,
                       canPay: inst2Status === 'paid' && inst3Status !== 'paid',
                       dueText: pt.inst3Due,
@@ -3959,140 +4324,9 @@ export const StudentPortalPage: React.FC = () => {
                         alignItems: 'flex-start',
                       }}
                     >
-                      {/* COLONNE PRINCIPALE : Étapes de paiement */}
+                      {/* COLONNE PRINCIPALE : Règlement unique combiné (Frais de service + Scolarité -> 2 factures) */}
                       <div style={{ flex: '1 1 500px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        {/* ÉTAPE 1 : Frais de service & inscription */}
-                        {serviceFee > 0 && (
-                          <section
-                            style={{
-                              background: '#ffffff',
-                              borderRadius: '12px',
-                              border: '1px solid #e2e8f0',
-                              padding: '1.35rem 1.5rem',
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
-                              <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: '#0f172a' }}>
-                                {lang === 'en'
-                                  ? '1. Service & Registration Fees'
-                                  : lang === 'pt'
-                                    ? '1. Taxa de Serviço e Matrícula'
-                                    : '1. Frais de service et d’inscription'}
-                              </h3>
-                              <span
-                                style={{
-                                  fontSize: '0.8rem',
-                                  fontWeight: 600,
-                                  color: serviceFeePaid ? '#059669' : '#64748b',
-                                }}
-                              >
-                                {serviceFeePaid ? (
-                                  <>
-                                    <i className="fa-solid fa-circle-check" style={{ marginRight: '5px' }}></i>
-                                    {lang === 'en' ? 'Paid' : lang === 'pt' ? 'Pago' : 'Payé'}
-                                  </>
-                                ) : (
-                                  lang === 'en' ? 'Due now' : lang === 'pt' ? 'Pendente' : 'À régler'
-                                )}
-                              </span>
-                            </div>
-
-                            <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: '#64748b', lineHeight: 1.5 }}>
-                              {serviceFeePaid && serviceFeePaidAt
-                                ? `${lang === 'en' ? 'Paid on' : lang === 'pt' ? 'Pago em' : 'Réglé le'} ${serviceFeePaidAt} — ${lang === 'en' ? 'Platform access, admission file & consular support.' : lang === 'pt' ? 'Acesso à plataforma, matrícula e suporte consular.' : 'Accès plateforme, ouverture du dossier et démarches administratives.'}`
-                                : lang === 'en'
-                                  ? 'Covers platform access, official registration file creation, and administrative procedures (one-time fee).'
-                                  : lang === 'pt'
-                                    ? 'Cobre o acesso à plataforma, abertura do processo oficial e trâmites administrativos (pagamento único).'
-                                    : 'Inclut l’accès plateforme, l’ouverture officielle du dossier d’inscription et les démarches administratives (règlement unique).'}
-                            </p>
-
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '0.85rem',
-                                paddingTop: '0.95rem',
-                                borderTop: '1px solid #f1f5f9',
-                              }}
-                            >
-                              <span style={{ fontSize: '1.22rem', fontWeight: 800, color: serviceFeePaid ? '#059669' : '#0f172a' }}>
-                                {formatMoney(serviceFee)}
-                              </span>
-
-                              {!serviceFeePaid && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openAltPaymentModal(
-                                        serviceFee,
-                                        lang === 'en'
-                                          ? `Service Fees — ${formationTitle}`
-                                          : lang === 'pt'
-                                            ? `Taxa de Serviço — ${formationTitle}`
-                                            : `Frais de Service & Démarches — ${formationTitle}`,
-                                        currencyCode,
-                                        'service_fee'
-                                      )
-                                    }
-                                    style={{
-                                      background: 'transparent',
-                                      border: 'none',
-                                      padding: '0.4rem 0.2rem',
-                                      fontSize: '0.82rem',
-                                      fontWeight: 600,
-                                      color: '#475569',
-                                      cursor: 'pointer',
-                                      textDecoration: 'underline',
-                                    }}
-                                  >
-                                    {altMethodLabel}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isProcessingStripe}
-                                    onClick={() =>
-                                      handleStripePayment(
-                                        serviceFee,
-                                        lang === 'en'
-                                          ? `Service Fees — ${formationTitle}`
-                                          : lang === 'pt'
-                                            ? `Taxa de Serviço — ${formationTitle}`
-                                            : `Frais de Service & Démarches — ${formationTitle}`,
-                                        currencyCode,
-                                        'service_fee'
-                                      )
-                                    }
-                                    style={{
-                                      background: '#0056d2',
-                                      color: '#ffffff',
-                                      border: 'none',
-                                      borderRadius: '8px',
-                                      padding: '0.6rem 1.2rem',
-                                      fontSize: '0.85rem',
-                                      fontWeight: 700,
-                                      cursor: isProcessingStripe ? 'default' : 'pointer',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
-                                    {isProcessingStripe
-                                      ? pt.stripeLoading
-                                      : lang === 'en'
-                                        ? `Pay ${formatMoney(serviceFee)}`
-                                        : lang === 'pt'
-                                          ? `Pagar ${formatMoney(serviceFee)}`
-                                          : `Payer ${formatMoney(serviceFee)}`}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </section>
-                        )}
-
-                        {/* ÉTAPE 2 : Frais de scolarité */}
+                        {/* Règlement unique : Frais de service + Scolarité */}
                         <section
                           style={{
                             background: '#ffffff',
@@ -4101,15 +4335,35 @@ export const StudentPortalPage: React.FC = () => {
                             padding: '1.35rem 1.5rem',
                           }}
                         >
-                          <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.02rem', fontWeight: 700, color: '#0f172a' }}>
-                            {lang === 'en'
-                              ? '2. Tuition Fees'
-                              : lang === 'pt'
-                                ? '2. Mensalidades / Ensino'
-                                : '2. Frais de scolarité'}
-                          </h3>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+                              {pendingServiceFee > 0
+                                ? lang === 'en'
+                                  ? 'Registration & Tuition Payment'
+                                  : lang === 'pt'
+                                  ? 'Pagamento de Matrícula e Mensalidade'
+                                  : 'Règlement inscription et scolarité'
+                                : lang === 'en'
+                                ? 'Tuition Payment'
+                                : lang === 'pt'
+                                ? 'Mensalidades / Ensino'
+                                : 'Frais de scolarité'}
+                            </h3>
+                            {serviceFee > 0 && serviceFeePaid && (
+                              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#059669' }}>
+                                <i className="fa-solid fa-circle-check" style={{ marginRight: '4px' }}></i>
+                                {lang === 'en' ? 'Service fees paid' : lang === 'pt' ? 'Taxa de serviço paga' : 'Frais de service payés'}
+                              </span>
+                            )}
+                          </div>
                           <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: '#64748b' }}>
-                            {pt.payModeLabel}
+                            {pendingServiceFee > 0
+                              ? lang === 'en'
+                                ? `Service fees (${formatMoney(pendingServiceFee)}) and tuition are paid together in a single payment. Two separate invoices will be generated automatically.`
+                                : lang === 'pt'
+                                ? `A taxa de serviço (${formatMoney(pendingServiceFee)}) e a mensalidade são pagas juntas em um único pagamento. Duas faturas separadas serão emitidas.`
+                                : `Les frais de service (${formatMoney(pendingServiceFee)}) et la scolarité sont réglés ensemble en un seul paiement. Deux factures distinctes sont générées automatiquement.`
+                              : pt.payModeLabel}
                           </p>
 
                           {/* Sélecteur sobre style Coursera (boutons radio neutres) */}
@@ -4146,7 +4400,7 @@ export const StudentPortalPage: React.FC = () => {
                                 </span>
                               </div>
                               <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', paddingLeft: '1.5rem' }}>
-                                {formatMoney(totalPrice)}
+                                {formatMoney(fullCombinedAmount)}
                               </div>
                               <div style={{ fontSize: '0.77rem', color: '#64748b', marginTop: '0.2rem', paddingLeft: '1.5rem' }}>
                                 {pt.payModeFullSub}
@@ -4185,7 +4439,7 @@ export const StudentPortalPage: React.FC = () => {
                                 </span>
                               </div>
                               <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', paddingLeft: '1.5rem' }}>
-                                {formatMoney(inst1Amount, currencyCode, false)} + {formatMoney(inst2Amount, currencyCode, false)} + {formatMoney(inst3Amount, currencyCode, false)}
+                                {formatMoney(inst1CombinedAmount, currencyCode, false)} + {formatMoney(inst2Amount, currencyCode, false)} + {formatMoney(inst3Amount, currencyCode, false)}
                               </div>
                               <div style={{ fontSize: '0.77rem', color: '#64748b', marginTop: '0.2rem', paddingLeft: '1.5rem' }}>
                                 {pt.payModeSplitSub}
@@ -4202,17 +4456,23 @@ export const StudentPortalPage: React.FC = () => {
                                     {pt.fullCardTitle}
                                   </div>
                                   <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-                                    {hasPaidAtLeastOne && !isFullyPaid
+                                    {pendingServiceFee > 0 && !isFullyPaid
+                                      ? lang === 'en'
+                                        ? `Includes ${formatMoney(pendingServiceFee)} service fee + ${formatMoney(fullTuitionDue)} tuition (2 separate invoices generated).`
+                                        : lang === 'pt'
+                                        ? `Inclui ${formatMoney(pendingServiceFee)} de taxa de serviço + ${formatMoney(fullTuitionDue)} de mensalidade (2 faturas emitidas).`
+                                        : `Inclut ${formatMoney(pendingServiceFee)} de frais de service + ${formatMoney(fullTuitionDue)} de scolarité (2 factures distinctes délivrées).`
+                                      : hasPaidAtLeastOne && !isFullyPaid
                                       ? `${lang === 'en' ? 'Already paid:' : lang === 'pt' ? 'Já pago:' : 'Déjà payé :'} ${formatMoney(totalPaid)} · ${lang === 'en' ? 'Remaining balance' : lang === 'pt' ? 'Saldo restante' : 'Solde restant'}`
                                       : pt.fullCardDesc}
                                   </div>
                                 </div>
-                                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isFullyPaid ? '#059669' : '#0f172a' }}>
-                                  {isFullyPaid ? formatMoney(totalPrice) : formatMoney(remainingAmount > 0 ? remainingAmount : totalPrice)}
+                                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isFullyPaid && pendingServiceFee === 0 ? '#059669' : '#0f172a' }}>
+                                  {isFullyPaid && pendingServiceFee === 0 ? formatMoney(totalPrice) : formatMoney(fullCombinedAmount)}
                                 </div>
                               </div>
 
-                              {isFullyPaid ? (
+                              {isFullyPaid && pendingServiceFee === 0 ? (
                                 <div style={{ marginTop: '1rem', fontSize: '0.88rem', fontWeight: 700, color: '#059669' }}>
                                   <i className="fa-solid fa-circle-check" style={{ marginRight: '6px' }}></i>
                                   {lang === 'en' ? 'Fully Paid' : lang === 'pt' ? 'Totalmente Pago' : 'Scolarité intégralement réglée'}
@@ -4223,9 +4483,11 @@ export const StudentPortalPage: React.FC = () => {
                                     type="button"
                                     onClick={() =>
                                       openAltPaymentModal(
-                                        remainingAmount > 0 ? remainingAmount : totalPrice,
+                                        fullCombinedAmount,
                                         `${pt.fullCardTitle} — ${formationTitle}`,
-                                        currencyCode
+                                        currencyCode,
+                                        pendingServiceFee > 0 ? 'combined_initial' : 'level_fee',
+                                        pendingServiceFee
                                       )
                                     }
                                     style={{
@@ -4246,9 +4508,11 @@ export const StudentPortalPage: React.FC = () => {
                                     disabled={isProcessingStripe}
                                     onClick={() =>
                                       handleStripePayment(
-                                        remainingAmount > 0 ? remainingAmount : totalPrice,
+                                        fullCombinedAmount,
                                         `${pt.fullCardTitle} — ${formationTitle}`,
-                                        currencyCode
+                                        currencyCode,
+                                        pendingServiceFee > 0 ? 'combined_initial' : 'level_fee',
+                                        pendingServiceFee
                                       )
                                     }
                                     style={{
@@ -4264,13 +4528,11 @@ export const StudentPortalPage: React.FC = () => {
                                   >
                                     {isProcessingStripe
                                       ? pt.stripeLoading
-                                      : hasPaidAtLeastOne
-                                        ? lang === 'en'
-                                          ? `Pay ${formatMoney(remainingAmount)}`
-                                          : lang === 'pt'
-                                            ? `Pagar ${formatMoney(remainingAmount)}`
-                                            : `Payer ${formatMoney(remainingAmount)}`
-                                        : payFullActionText}
+                                      : lang === 'en'
+                                      ? `Pay ${formatMoney(fullCombinedAmount)}`
+                                      : lang === 'pt'
+                                      ? `Pagar ${formatMoney(fullCombinedAmount)}`
+                                      : `Payer ${formatMoney(fullCombinedAmount)}`}
                                   </button>
                                 </div>
                               )}
@@ -4330,7 +4592,15 @@ export const StudentPortalPage: React.FC = () => {
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
                                         <button
                                           type="button"
-                                          onClick={() => openAltPaymentModal(inst.amount, `${inst.title} — ${formationTitle}`, currencyCode)}
+                                          onClick={() =>
+                                            openAltPaymentModal(
+                                              inst.amount,
+                                              `${inst.title} — ${formationTitle}`,
+                                              currencyCode,
+                                              inst.serviceFeeIncluded > 0 ? 'combined_initial' : 'level_fee',
+                                              inst.serviceFeeIncluded
+                                            )
+                                          }
                                           style={{
                                             background: 'transparent',
                                             border: 'none',
@@ -4347,7 +4617,15 @@ export const StudentPortalPage: React.FC = () => {
                                         <button
                                           type="button"
                                           disabled={isProcessingStripe}
-                                          onClick={() => handleStripePayment(inst.amount, `${inst.title} — ${formationTitle}`, currencyCode)}
+                                          onClick={() =>
+                                            handleStripePayment(
+                                              inst.amount,
+                                              `${inst.title} — ${formationTitle}`,
+                                              currencyCode,
+                                              inst.serviceFeeIncluded > 0 ? 'combined_initial' : 'level_fee',
+                                              inst.serviceFeeIncluded
+                                            )
+                                          }
                                           style={{
                                             background: '#0056d2',
                                             color: '#ffffff',
@@ -4729,27 +5007,6 @@ export const StudentPortalPage: React.FC = () => {
                                 </span>
                               </div>
                             </div>
-
-                            {totalPaid <= 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('courses')}
-                                style={{
-                                  marginTop: '1rem',
-                                  width: '100%',
-                                  padding: '0.55rem 0.9rem',
-                                  borderRadius: '8px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#ffffff',
-                                  color: '#334155',
-                                  fontSize: '0.82rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                {lang === 'en' ? 'Change course' : lang === 'pt' ? 'Trocar curso' : 'Changer de cours'}
-                              </button>
-                            )}
                           </div>
                         </aside>
                       )}
@@ -6225,37 +6482,66 @@ export const StudentPortalPage: React.FC = () => {
             const activeDetailEvent = activeEventDetailId
               ? portalEvents.find((e) => e.id === activeEventDetailId) || null
               : null;
+            const visibleEvents = showAllEvents ? portalEvents : portalEvents.slice(0, 3);
 
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 {/* En-tête directement sur le fond */}
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
-                    {lang === 'en'
-                      ? 'Events & Official Invitations'
-                      : lang === 'pt'
-                        ? 'Eventos & Convites Oficiais'
-                        : 'Événements & Invitations'}
-                  </h2>
-                  <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
-                    {lang === 'en'
-                      ? 'Explore upcoming online and in-person events organized by the school and manage your invitations.'
-                      : lang === 'pt'
-                        ? 'Explore os próximos eventos online e presenciais organizados pela escola e gerencie seus convites.'
-                        : 'Découvrez les prochains événements en ligne et en présentiel organisés par l’école et suivez vos invitations.'}
-                  </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem' }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                      {lang === 'en' ? 'Culture' : lang === 'pt' ? 'Cultura' : 'Culture'}
+                    </h2>
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.92rem', color: '#475569' }}>
+                      {lang === 'en'
+                        ? 'Discover cultural meetings, online webinars, and official invitations organized by the school.'
+                        : lang === 'pt'
+                        ? 'Descubra encontros culturais, eventos online e convites oficiais organizados pela escola.'
+                        : 'Découvrez les rencontres culturelles, webinaires et invitations officielles organisés par l’école.'}
+                    </p>
+                  </div>
+                  {portalEvents.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllEvents((prev) => !prev)}
+                      style={{
+                        background: '#ffffff',
+                        color: '#0056d2',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        padding: '0.52rem 1rem',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {showAllEvents
+                        ? lang === 'en'
+                          ? 'Show latest 3'
+                          : lang === 'pt'
+                          ? 'Ver os 3 últimos'
+                          : 'Afficher les 3 derniers'
+                        : lang === 'en'
+                        ? `View all (${portalEvents.length})`
+                        : lang === 'pt'
+                        ? `Ver todos (${portalEvents.length})`
+                        : `Voir tous les événements (${portalEvents.length})`}
+                    </button>
+                  )}
                 </div>
 
                 {isLoadingEvents ? (
                   <div style={{ padding: '1.5rem 0', color: '#64748b', fontSize: '0.9rem' }}>
                     <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '8px' }}></i>
-                    {lang === 'en' ? 'Loading events...' : lang === 'pt' ? 'Carregando eventos...' : 'Chargement des événements...'}
+                    {lang === 'en' ? 'Loading...' : lang === 'pt' ? 'Carregando...' : 'Chargement...'}
                   </div>
                 ) : portalEvents.length === 0 ? (
                   <p style={{ margin: 0, fontSize: '0.9rem', color: '#64748b' }}>
                     {lang === 'en' ? 'No events published yet.' : lang === 'pt' ? 'Nenhum evento publicado.' : 'Aucun événement publié pour le moment.'}
                   </p>
                 ) : (
+                  <>
                   <div
                     style={{
                       display: 'grid',
@@ -6264,7 +6550,7 @@ export const StudentPortalPage: React.FC = () => {
                       alignItems: 'stretch',
                     }}
                   >
-                    {portalEvents.map((ev) => {
+                    {visibleEvents.map((ev) => {
                       const part = ev.participation;
                       const statusMeta = getEventStatusMeta(part);
                       const dateBadge = parseEventDateBadge(ev.starts_at);
@@ -6291,10 +6577,14 @@ export const StudentPortalPage: React.FC = () => {
                           key={ev.id}
                           role="button"
                           tabIndex={0}
-                          onClick={() => setActiveEventDetailId(ev.id)}
+                          onClick={() => {
+                            setEventModalTab('details');
+                            setActiveEventDetailId(ev.id);
+                          }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
+                              setEventModalTab('details');
                               setActiveEventDetailId(ev.id);
                             }
                           }}
@@ -6503,6 +6793,31 @@ export const StudentPortalPage: React.FC = () => {
                       );
                     })}
                   </div>
+                  {!showAllEvents && portalEvents.length > 3 && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.25rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllEvents(true)}
+                        style={{
+                          background: '#0056d2',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0.62rem 1.35rem',
+                          fontSize: '0.86rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {lang === 'en'
+                          ? `View all events (${portalEvents.length})`
+                          : lang === 'pt'
+                          ? `Ver todos os eventos (${portalEvents.length})`
+                          : `Voir tous les événements (${portalEvents.length})`}
+                      </button>
+                    </div>
+                  )}
+                  </>
                 )}
 
                 {/* MODALE DE DÉTAILS COMPLETS DE L'ÉVÉNEMENT (Confirmation, Visio, Paiement, Invitation, Échange) */}
@@ -6596,7 +6911,154 @@ export const StudentPortalPage: React.FC = () => {
                           </button>
                         </div>
 
-                        {/* Contenu détaillé */}
+                        {/* Barre d'onglets si l'échange avec l'école est activé : Détails & Paiement | Échange avec l'école */}
+                        {part?.can_chat && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              borderBottom: '1px solid #e2e8f0',
+                              padding: '0 1.5rem',
+                              gap: '1.5rem',
+                              background: '#ffffff',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setEventModalTab('details')}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                borderBottom: eventModalTab === 'details' ? '2px solid #0056d2' : '2px solid transparent',
+                                padding: '0.85rem 0.15rem',
+                                fontSize: '0.86rem',
+                                fontWeight: 700,
+                                color: eventModalTab === 'details' ? '#0056d2' : '#64748b',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {lang === 'en' ? 'Details & Payment' : lang === 'pt' ? 'Detalhes e Pagamento' : 'Détails & Paiement'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEventModalTab('chat')}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                borderBottom: eventModalTab === 'chat' ? '2px solid #0056d2' : '2px solid transparent',
+                                padding: '0.85rem 0.15rem',
+                                fontSize: '0.86rem',
+                                fontWeight: 700,
+                                color: eventModalTab === 'chat' ? '#0056d2' : '#64748b',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.45rem',
+                              }}
+                            >
+                              <span>
+                                {lang === 'en' ? 'Discussion with school' : lang === 'pt' ? 'Conversa com a escola' : 'Échange avec l’école'}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  padding: '0.1rem 0.45rem',
+                                  borderRadius: '999px',
+                                  background: eventModalTab === 'chat' ? '#dbeafe' : '#f1f5f9',
+                                  color: eventModalTab === 'chat' ? '#0056d2' : '#475569',
+                                }}
+                              >
+                                {part.messages.length}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Contenu détaillé OU Fil de discussion plein espace */}
+                        {part?.can_chat && eventModalTab === 'chat' ? (
+                          <div style={{ padding: '1.25rem 1.5rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                              <strong style={{ fontSize: '0.96rem', color: '#0f172a' }}>{ev.title}</strong>
+                              {statusMeta && (
+                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: statusMeta.color }}>
+                                  {statusMeta.label}
+                                </span>
+                              )}
+                            </div>
+
+                            <div
+                              style={{
+                                height: '360px',
+                                maxHeight: '52vh',
+                                overflowY: 'auto',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.6rem',
+                                padding: '1rem',
+                                background: '#f8fafc',
+                                borderRadius: '10px',
+                                border: '1px solid #e2e8f0',
+                              }}
+                            >
+                              {part.messages.length === 0 ? (
+                                <div style={{ fontSize: '0.84rem', color: '#64748b', margin: 'auto', textAlign: 'center', maxWidth: '38ch' }}>
+                                  {lang === 'en'
+                                    ? 'Send a message to discuss the invitation details with the school.'
+                                    : lang === 'pt'
+                                    ? 'Envie uma mensagem para combinar os detalhes do convite com a escola.'
+                                    : 'Envoyez un message ci-dessous pour discuter des modalités de votre invitation avec l’école.'}
+                                </div>
+                              ) : (
+                                part.messages.map((m) => (
+                                  <div
+                                    key={m.id}
+                                    style={{
+                                      alignSelf: m.sender_role === 'student' ? 'flex-end' : 'flex-start',
+                                      maxWidth: '80%',
+                                      padding: '0.65rem 0.9rem',
+                                      borderRadius: '12px',
+                                      background: m.sender_role === 'student' ? '#0056d2' : '#ffffff',
+                                      color: m.sender_role === 'student' ? '#ffffff' : '#0f172a',
+                                      border: m.sender_role === 'student' ? 'none' : '1px solid #e2e8f0',
+                                      fontSize: '0.85rem',
+                                      lineHeight: 1.45,
+                                    }}
+                                  >
+                                    <div style={{ fontSize: '0.7rem', opacity: 0.78, marginBottom: '3px', fontWeight: 600 }}>
+                                      {m.sender_role === 'student' ? 'Vous' : 'École'} {m.created_at ? `· ${m.created_at}` : ''}
+                                    </div>
+                                    <div>{m.message}</div>
+                                  </div>
+                                ))
+                              )}
+                              <div ref={chatBottomRef} />
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '0.55rem' }}>
+                              <input
+                                type="text"
+                                value={eventMessageDrafts[part.id] || ''}
+                                onChange={(e) => setEventMessageDrafts((prev) => ({ ...prev, [part.id]: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleSendEventMsg(part.id, ev.id);
+                                  }
+                                }}
+                                placeholder={lang === 'en' ? 'Write your message...' : lang === 'pt' ? 'Escreva sua mensagem...' : 'Écrivez votre message...'}
+                                style={{ flex: 1, padding: '0.62rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', fontSize: '0.86rem' }}
+                              />
+                              <button
+                                type="button"
+                                disabled={sendingMsgParticipationId === part.id}
+                                onClick={() => handleSendEventMsg(part.id, ev.id)}
+                                style={{ padding: '0.62rem 1.2rem', borderRadius: '8px', border: 'none', background: '#0056d2', color: '#ffffff', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
+                              >
+                                {sendingMsgParticipationId === part.id ? '...' : lang === 'en' ? 'Send' : lang === 'pt' ? 'Enviar' : 'Envoyer'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
                         <div style={{ padding: '1.4rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
@@ -6747,12 +7209,12 @@ export const StudentPortalPage: React.FC = () => {
                                 </div>
                               )}
 
-                              {/* Lien de paiement */}
-                              {part.status === 'payment_sent' && part.payment_link && (
+                              {/* Paiement d'invitation : lien envoyé par l'admin OU paiement par carte bancaire si aucun lien envoyé */}
+                              {part.payment_link && !['paid', 'invitation_sent'].includes(part.status) ? (
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                                   <div>
                                     <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
-                                      {lang === 'en' ? 'Invitation payment' : lang === 'pt' ? 'Pagamento do convite' : 'Règlement de l’invitation'}
+                                      {lang === 'en' ? 'Invitation payment link' : lang === 'pt' ? 'Link de pagamento do convite' : 'Lien de règlement de l’invitation'}
                                     </div>
                                     {part.payment_reference && (
                                       <div style={{ fontSize: '0.76rem', color: '#64748b', fontFamily: '"Courier New", monospace', marginTop: '2px' }}>
@@ -6767,7 +7229,7 @@ export const StudentPortalPage: React.FC = () => {
                                       rel="noopener noreferrer"
                                       style={{ padding: '0.5rem 1rem', borderRadius: '8px', background: '#0056d2', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, textDecoration: 'none' }}
                                     >
-                                      {lang === 'en' ? 'Pay now' : lang === 'pt' ? 'Pagar agora' : 'Payer maintenant'}
+                                      {lang === 'en' ? 'Pay now' : lang === 'pt' ? 'Pagar agora' : 'Payer via le lien'}
                                     </a>
                                     {part.payment_reference && (
                                       <button
@@ -6781,7 +7243,41 @@ export const StudentPortalPage: React.FC = () => {
                                     )}
                                   </div>
                                 </div>
-                              )}
+                              ) : part.can_pay_by_card ? (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                      {lang === 'en' ? 'Pay for your invitation by card' : lang === 'pt' ? 'Pagar convite com cartão' : 'Régler votre invitation par carte bancaire'}
+                                    </div>
+                                    <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '2px' }}>
+                                      {ev.invitation_price ? formatMoney(ev.invitation_price, ev.currency || currencyCode) : ''}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={payingEventCardId === part.id}
+                                    onClick={() => handleEventCardPay(part.id)}
+                                    style={{
+                                      padding: '0.52rem 1.05rem',
+                                      borderRadius: '8px',
+                                      border: 'none',
+                                      background: '#0056d2',
+                                      color: '#ffffff',
+                                      fontSize: '0.82rem',
+                                      fontWeight: 700,
+                                      cursor: payingEventCardId === part.id ? 'default' : 'pointer',
+                                    }}
+                                  >
+                                    {payingEventCardId === part.id
+                                      ? '...'
+                                      : lang === 'en'
+                                      ? 'Pay by card'
+                                      : lang === 'pt'
+                                      ? 'Pagar com cartão'
+                                      : 'Payer par carte'}
+                                  </button>
+                                </div>
+                              ) : null}
 
                               {/* Document d'invitation téléchargeable */}
                               {part.invitation_document_url && (
@@ -6808,73 +7304,31 @@ export const StudentPortalPage: React.FC = () => {
                                 </div>
                               )}
 
-                              {/* Fil de discussion (strictement si Option Échange activée & demande acceptée) */}
+                              {/* Accès rapide à l'onglet Échange si activé */}
                               {part.can_chat && (
-                                <div style={{ paddingTop: '0.5rem' }}>
-                                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.55rem' }}>
-                                    {lang === 'en' ? 'Discussion with the school' : lang === 'pt' ? 'Discussão com a escola' : 'Échange avec l’école'}
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>
+                                      {lang === 'en' ? 'Discussion with the school' : lang === 'pt' ? 'Conversa com a escola' : 'Échange avec l’école'}
+                                    </div>
+                                    <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '2px' }}>
+                                      {part.messages.length}{' '}
+                                      {lang === 'en' ? 'message(s)' : lang === 'pt' ? 'mensagem(ns)' : 'message(s)'}
+                                    </div>
                                   </div>
-                                  <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem', padding: '0.75rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                                    {part.messages.length === 0 ? (
-                                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                                        {lang === 'en'
-                                          ? 'Send a message to discuss the invitation details with the school.'
-                                          : lang === 'pt'
-                                            ? 'Envie uma mensagem para combinar os detalhes do convite com a escola.'
-                                            : 'Envoyez un message ci-dessous pour discuter des modalités de votre invitation avec l’école.'}
-                                      </div>
-                                    ) : (
-                                      part.messages.map((m) => (
-                                        <div
-                                          key={m.id}
-                                          style={{
-                                            alignSelf: m.sender_role === 'student' ? 'flex-end' : 'flex-start',
-                                            maxWidth: '82%',
-                                            padding: '0.55rem 0.85rem',
-                                            borderRadius: '10px',
-                                            background: m.sender_role === 'student' ? '#0056d2' : '#ffffff',
-                                            color: m.sender_role === 'student' ? '#ffffff' : '#0f172a',
-                                            border: m.sender_role === 'student' ? 'none' : '1px solid #e2e8f0',
-                                            fontSize: '0.82rem',
-                                          }}
-                                        >
-                                          <div style={{ fontSize: '0.68rem', opacity: 0.78, marginBottom: '2px', fontWeight: 600 }}>
-                                            {m.sender_role === 'student' ? 'Vous' : 'École'} {m.created_at ? `· ${m.created_at}` : ''}
-                                          </div>
-                                          <div>{m.message}</div>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-
-                                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                    <input
-                                      type="text"
-                                      value={eventMessageDrafts[part.id] || ''}
-                                      onChange={(e) => setEventMessageDrafts((prev) => ({ ...prev, [part.id]: e.target.value }))}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          handleSendEventMsg(part.id, ev.id);
-                                        }
-                                      }}
-                                      placeholder={lang === 'en' ? 'Write your message...' : lang === 'pt' ? 'Escreva sua mensagem...' : 'Écrivez votre message...'}
-                                      style={{ flex: 1, padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', fontSize: '0.84rem' }}
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={sendingMsgParticipationId === part.id}
-                                      onClick={() => handleSendEventMsg(part.id, ev.id)}
-                                      style={{ padding: '0.55rem 1rem', borderRadius: '8px', border: 'none', background: '#0056d2', color: '#ffffff', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
-                                    >
-                                      {sendingMsgParticipationId === part.id ? '...' : lang === 'en' ? 'Send' : lang === 'pt' ? 'Enviar' : 'Envoyer'}
-                                    </button>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEventModalTab('chat')}
+                                    style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0056d2', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    {lang === 'en' ? 'Open chat' : lang === 'pt' ? 'Abrir conversa' : 'Ouvrir la conversation'}
+                                  </button>
                                 </div>
                               )}
                             </div>
                           )}
                         </div>
+                        )}
                       </div>
                     </div>
                   );

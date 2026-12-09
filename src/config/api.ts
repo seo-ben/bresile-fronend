@@ -42,6 +42,8 @@ export const API_ENDPOINTS = {
   eventParticipate: (id: number) => `${API_BASE_URL}/api/v1/events/${id}/participate`,
   eventMessages: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/messages`,
   eventVerifyPayment: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/verify-payment`,
+  eventCardCheckout: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/card-checkout`,
+  eventVerifyCardCheckout: (participationId: number) => `${API_BASE_URL}/api/v1/event-participations/${participationId}/verify-card-checkout`,
   cmsContent: (key: string) => `${API_BASE_URL}/api/v1/academic/cms/${encodeURIComponent(key)}`,
   verifyCertificate: (code: string) => `${API_BASE_URL}/api/v1/certificates/verify/${encodeURIComponent(code)}`,
 } as const;
