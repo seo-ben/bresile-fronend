@@ -61,20 +61,25 @@ body {
 }
 
 .brand-icon-circle {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  padding: 3px;
+  border-radius: 12px;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
 }
 
 .brand-icon-circle img {
-  width: 28px;
-  height: 28px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  display: block;
+  border-radius: 9px;
 }
 
 .brand-text-block {
@@ -1308,15 +1313,20 @@ body {
     min-width: 0 !important;
   }
   .brand-icon-circle {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    border-radius: 8px !important;
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    padding: 2px !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
   }
   .brand-icon-circle img {
-    width: 22px !important;
-    height: 22px !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+    border-radius: 8px !important;
   }
   .brand-name {
     font-size: 1.15rem !important;
