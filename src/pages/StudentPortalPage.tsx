@@ -749,6 +749,7 @@ export const StudentPortalPage: React.FC = () => {
     cover_image_url?: string | null;
     description: string;
     region: string;
+    study_mode?: string;
     duration_label: string;
     start_date?: string | null;
     max_seats?: number | null;
@@ -765,6 +766,7 @@ export const StudentPortalPage: React.FC = () => {
     cover_image_url?: string | null;
     description: string;
     region: string;
+    study_mode?: string;
     duration_label: string;
     start_date?: string | null;
     max_seats?: number | null;
@@ -5235,6 +5237,43 @@ export const StudentPortalPage: React.FC = () => {
                               : { width: '112px', height: '112px', objectFit: 'contain', display: 'block' }
                           }
                         />
+                        {(() => {
+                          const isOnline = course.study_mode === 'remote_home_country';
+                          const modeLabel = isOnline
+                            ? lang === 'en' || lang === 'pt'
+                              ? 'Online'
+                              : 'En ligne'
+                            : lang === 'en'
+                              ? 'In-Person'
+                              : lang === 'pt'
+                                ? 'Presencial'
+                                : 'Présentiel';
+                          return (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: '10px',
+                                left: '10px',
+                                background: isOnline ? 'rgba(37, 99, 235, 0.9)' : 'rgba(5, 150, 105, 0.9)',
+                                backdropFilter: 'blur(4px)',
+                                color: '#ffffff',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '0.22rem 0.55rem',
+                                borderRadius: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                            >
+                              <i
+                                className={`fa-solid ${isOnline ? 'fa-laptop' : 'fa-building-columns'}`}
+                                style={{ fontSize: '0.68rem' }}
+                              ></i>
+                              <span>{modeLabel}</span>
+                            </span>
+                          );
+                        })()}
                         {course.level_code && (
                           <span
                             style={{
@@ -6663,12 +6702,12 @@ export const StudentPortalPage: React.FC = () => {
                               style={{
                                 position: 'absolute',
                                 top: '10px',
-                                right: '10px',
-                                background: 'rgba(15, 23, 42, 0.78)',
+                                left: '10px',
+                                background: ev.event_type === 'online' ? 'rgba(37, 99, 235, 0.9)' : 'rgba(5, 150, 105, 0.9)',
                                 backdropFilter: 'blur(4px)',
                                 color: '#ffffff',
                                 fontSize: '0.72rem',
-                                fontWeight: 600,
+                                fontWeight: 700,
                                 padding: '0.22rem 0.58rem',
                                 borderRadius: '6px',
                               }}

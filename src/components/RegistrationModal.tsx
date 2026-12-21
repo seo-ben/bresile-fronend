@@ -149,7 +149,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     >
                       <option value="Présentiel au Brésil">Présentiel au Brésil (Visa VITEM IV)</option>
                       <option value="Présentiel au Brésil (Visa Visiteur)">Présentiel au Brésil (Visa Visiteur)</option>
-                      <option value="100% En Ligne">100% En Ligne (Depuis l’Afrique)</option>
+                      <option value="100% En Ligne">100% En Ligne </option>
                     </select>
                   </div>
 

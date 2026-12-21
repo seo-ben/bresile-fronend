@@ -57,7 +57,7 @@ export const translations = {
           titleLine2: 'En Ligne Direct',
           tabLabel: 'Cours en Ligne',
           subtitleHtml:
-            'Validez les fondamentaux du portugais brésilien depuis chez vous en <strong>Afrique</strong> avec nos professeurs natifs en visioconférence directe.',
+            'Validez les fondamentaux du portugais brésilien avec nos professeurs natifs en visioconférence directe.',
           ctaText: 'Démarrer les cours en ligne',
         },
         {
