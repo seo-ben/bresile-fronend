@@ -41,7 +41,7 @@ export function openSecureEnrollmentCertificate(
       ? '20 horas / semana (Exigência consular VITEM IV)'
       : '20 heures / semaine (Minimum consulaire VITEM IV)');
 
-  const cleanWebsite = (site.website_url || 'www.brasil-e.com').replace(/^https?:\/\//i, '');
+  const cleanWebsite = (site.website_url || (typeof window !== 'undefined' ? window.location.host : '')).replace(/^https?:\/\//i, '');
   const cityIssued = (site.contact_address || 'Brasília, DF').split(',')[0].trim() || 'Brasília';
 
   const t =

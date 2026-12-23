@@ -20,24 +20,41 @@ export interface SiteSettings {
   alt_payment_url?: string;
 }
 
+const SETTINGS_CACHE_KEY = 'site_settings_cache_v1';
+
 const DEFAULT_SETTINGS: SiteSettings = {
-  site_name: 'Brasil·É',
+  site_name: 'École de Portugais',
   tagline: 'ÉCOLE DE PORTUGAIS & MOBILITÉ AU BRÉSIL',
   tagline_fr: 'ÉCOLE DE PORTUGAIS & MOBILITÉ AU BRÉSIL',
   tagline_en: 'PORTUGUESE SCHOOL & STUDENT MOBILITY IN BRAZIL',
   tagline_pt: 'ESCOLA DE PORTUGUÊS & MOBILIDADE NO BRASIL',
   logo_url: '/logo.png',
-  contact_email: 'contact@brasil-e.com',
+  contact_email: '',
   contact_phone: '+55 61 99999-0000',
   contact_address: 'Brasília, Distrito Federal — Brésil',
-  website_url: 'www.brasil-e.com',
+  website_url: '',
 };
+
+function readCachedSettings(): SiteSettings {
+  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+  try {
+    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return { ...DEFAULT_SETTINGS, ...parsed };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_SETTINGS;
+}
 
 const SiteSettingsContext = createContext<SiteSettings>(DEFAULT_SETTINGS);
 
 export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { lang } = useLanguage();
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<SiteSettings>(() => readCachedSettings());
 
   useEffect(() => {
     const fetchSettings = () => {
@@ -48,10 +65,16 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         .then((res) => (res.ok ? res.json() : null))
         .then((payload) => {
           if (payload?.data) {
-            setSettings({
+            const nextSettings = {
               ...DEFAULT_SETTINGS,
               ...payload.data,
-            });
+            };
+            setSettings(nextSettings);
+            try {
+              localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(nextSettings));
+            } catch {
+              // ignore storage errors
+            }
           }
         })
         .catch(() => {});

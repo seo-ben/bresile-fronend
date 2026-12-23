@@ -60,11 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
             </div>
             <div className="brand-text-block">
               <span className="brand-name">
-                {siteSettings.site_name === 'Brasil·É' ? (
-                  <>Brasil<span className="accent">·É</span></>
-                ) : (
-                  siteSettings.site_name
-                )}
+                {siteSettings.site_name}
               </span>
               <span className="brand-tagline">{siteSettings.tagline || t.nav.tagline}</span>
             </div>
@@ -153,11 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
                 </div>
                 <div className="brand-text-block">
                   <span className="brand-name">
-                    {siteSettings.site_name === 'Brasil·É' ? (
-                      <>Brasil<span className="accent">·É</span></>
-                    ) : (
-                      siteSettings.site_name
-                    )}
+                    {siteSettings.site_name}
                   </span>
                   <span className="brand-tagline">{siteSettings.tagline || t.nav.tagline}</span>
                 </div>

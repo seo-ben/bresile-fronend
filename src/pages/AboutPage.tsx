@@ -14,9 +14,9 @@ interface CmsPageData {
 
 const FALLBACK_ABOUT: Record<'fr' | 'en' | 'pt', CmsPageData> = {
   fr: {
-    title: 'À propos de Brasil·É — Notre mission et nos engagements',
+    title: 'À propos de notre école — Notre mission et nos engagements',
     body: `<h2>Pourquoi nous avons créé ce projet</h2>
-<p><strong>Brasil·É</strong> est né d’un constat simple : de nombreux étudiants francophones et internationaux souhaitent apprendre le portugais brésilien et réussir leur mobilité au Brésil, mais manquent d’un accompagnement sérieux, officiel et transparent.</p>
+<p><strong>Notre école</strong> est née d’un constat simple : de nombreux étudiants francophones et internationaux souhaitent apprendre le portugais brésilien et réussir leur mobilité au Brésil, mais manquent d’un accompagnement sérieux, officiel et transparent.</p>
 <h2>Nos engagements clés</h2>
 <ul>
   <li><strong>Formation CECRL (A1 à B2) & CELPE-Bras</strong> en présentiel au Brésil ou 100 % en ligne.</li>
@@ -25,9 +25,9 @@ const FALLBACK_ABOUT: Record<'fr' | 'en' | 'pt', CmsPageData> = {
 </ul>`,
   },
   en: {
-    title: 'About Brasil·É — Our Mission & Commitments',
+    title: 'About Our School — Our Mission & Commitments',
     body: `<h2>Why we built this project</h2>
-<p><strong>Brasil·É</strong> was created to provide international students with a trusted, transparent, and officially structured bridge to learn Brazilian Portuguese and study in Brazil.</p>
+<p><strong>Our school</strong> was created to provide international students with a trusted, transparent, and officially structured bridge to learn Brazilian Portuguese and study in Brazil.</p>
 <h2>Our Core Commitments</h2>
 <ul>
   <li><strong>CEFR Courses (A1 to B2) & CELPE-Bras</strong> in-person in Brazil or 100% online.</li>
@@ -36,9 +36,9 @@ const FALLBACK_ABOUT: Record<'fr' | 'en' | 'pt', CmsPageData> = {
 </ul>`,
   },
   pt: {
-    title: 'Sobre a Brasil·É — Nossa Missão e Compromissos',
+    title: 'Sobre Nossa Escola — Nossa Missão e Compromissos',
     body: `<h2>Por que criamos este projeto</h2>
-<p>A <strong>Brasil·É</strong> nasceu para oferecer aos estudantes internacionais uma ponte segura, transparente e oficialmente estruturada para aprender português brasileiro e estudar no Brasil.</p>
+<p><strong>Nossa escola</strong> nasceu para oferecer aos estudantes internacionais uma ponte segura, transparente e oficialmente estruturada para aprender português brasileiro e estudar no Brasil.</p>
 <h2>Nossos Compromissos</h2>
 <ul>
   <li><strong>Cursos CECRL (A1 a B2) & CELPE-Bras</strong> presenciais no Brasil ou 100% online.</li>

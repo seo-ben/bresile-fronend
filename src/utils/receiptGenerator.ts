@@ -427,14 +427,14 @@ export function openOfficialReceipt(
           <span>${site.contact_address || 'Brasília, DF — Brésil'}</span>
           <span class="contact-icon">⌖</span>
         </div>
-        <div class="contact-line">
-          <span>${site.contact_email || 'contact@brasil-e.com'}</span>
+        ${site.contact_email ? `<div class="contact-line">
+          <span>${site.contact_email}</span>
           <span class="contact-icon">✉</span>
-        </div>
-        <div class="contact-line">
-          <span>${site.website_url || 'www.brasil-e.com'}</span>
+        </div>` : ''}
+        ${site.website_url ? `<div class="contact-line">
+          <span>${site.website_url}</span>
           <span class="contact-icon">🌐</span>
-        </div>
+        </div>` : ''}
         <div class="contact-line">
           <span>${site.contact_phone || '+55 61 99999-0000'}</span>
           <span class="contact-icon">☎</span>

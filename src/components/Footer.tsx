@@ -216,15 +216,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
                     style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: '8px' }}
                   />
                 </div>
-                {siteSettings.site_name === 'Brasil·É' ? (
-                  <span>
-                    <span className="brand-primary-white">Brasil</span>
-                    <span className="brand-dot-green">·</span>
-                    <span className="brand-accent-green">É</span>
-                  </span>
-                ) : (
-                  <span className="brand-primary-white">{siteSettings.site_name}</span>
-                )}
+                <span className="brand-primary-white">{siteSettings.site_name}</span>
               </div>
 
               <p className="footer-identity-bio">

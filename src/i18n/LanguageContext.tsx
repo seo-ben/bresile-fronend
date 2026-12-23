@@ -104,7 +104,7 @@ export const translations = {
     academic: {
       title: "L'excellence académique brésilienne à votre portée",
       leadHtml:
-        'Brasil·É prépare rigoureusement ses étudiants à réussir l’examen officiel du <strong>CELPE-Bras</strong>, le certificat d’État officiel qui ouvre les portes des facultés fédérales et d’État du Brésil sans passer par le concours local brésilien.',
+        'Notre école prépare rigoureusement ses étudiants à réussir l’examen officiel du <strong>CELPE-Bras</strong>, le certificat d’État officiel qui ouvre les portes des facultés fédérales et d’État du Brésil sans passer par le concours local brésilien.',
       ctaBtn: 'Admissibilité CELPE-Bras',
       uniTranslations: {
         UnB: {
@@ -147,7 +147,7 @@ export const translations = {
     testimonials: {
       title: 'Comment nous avons conduit leurs parcours jusqu’à la réussite',
       subtitleHtml:
-        'Découvrez comment <strong>Brasil·É</strong> a pris en charge, structuré et mené chaque dossier étudiant de son pays d’origine jusqu’à son intégration effective au Brésil.',
+        'Découvrez comment <strong>notre équipe</strong> a pris en charge, structuré et mené chaque dossier étudiant de son pays d’origine jusqu’à son intégration effective au Brésil.',
       items: [
         {
           name: 'Dossier Aminata K.',
@@ -178,7 +178,7 @@ export const translations = {
         'Tout ce que vous devez savoir pour préparer sereinement votre inscription, vos démarches consulaires et votre départ au Brésil.',
       items: [
         {
-          q: 'Quelles sont les conditions pour s’inscrire à Brasil·É ?',
+          q: 'Quelles sont les conditions pour s’inscrire ?',
           a: 'L’inscription est ouverte à toute personne motivée désirant apprendre le portugais brésilien ou poursuivre ses études au Brésil. Aucun prérequis linguistique n’est demandé pour débuter au Niveau A1. Pour le parcours en immersion au Brésil, vous devez être titulaire d’un passeport en cours de validité pour engager la demande de visa d’études.',
         },
         {
@@ -207,7 +207,7 @@ export const translations = {
       submitBtn: 'Envoyer mon numéro',
       sendingBtn: 'Envoi en cours...',
       successMsg: 'Numéro WhatsApp transmis ! Notre administration vous contactera très rapidement.',
-      bio: 'Brasil·É offre un accompagnement d’excellence aux étudiants africains : apprentissage immersif du portugais, préparation au diplôme d’État CELPE-Bras et mobilité académique vers les meilleures universités du Brésil.',
+      bio: 'Notre école offre un accompagnement d’excellence aux étudiants internationaux : apprentissage immersif du portugais, préparation au diplôme d’État CELPE-Bras et mobilité académique vers les meilleures universités du Brésil.',
       colPrograms: 'Nos Formations',
       programsList: [
         'Immersion Linguistique (Brasília)',
@@ -216,7 +216,7 @@ export const translations = {
         'Cursus Pré-Universitaire Partenaire',
         'Phonétique & Pratique Orale',
       ],
-      colAbout: 'À Propos de Brasil·É',
+      colAbout: 'À Propos',
       aboutList: [
         { label: 'Pourquoi Choisir le Brésil', href: '#formations' },
         { label: 'Universités Partenaires', href: '#partenaires' },
@@ -236,7 +236,7 @@ export const translations = {
       passwordPlaceholder: 'Votre mot de passe',
       rememberMe: 'Se souvenir de moi',
       forgotPassword: 'Mot de passe oublié ?',
-      forgotAlert: 'Contactez le secrétariat pédagogique Brasil·É pour réinitialiser vos accès.',
+      forgotAlert: 'Contactez le secrétariat pédagogique pour réinitialiser vos accès.',
       loginBtn: 'Se connecter',
       loggingIn: 'Connexion en cours...',
       noAccount: "Vous n'avez pas encore de compte ?",
@@ -374,7 +374,7 @@ export const translations = {
     academic: {
       title: 'Brazilian academic excellence within your reach',
       leadHtml:
-        'Brasil·É rigorously prepares students to pass the official <strong>CELPE-Bras</strong> exam, the state certificate that opens the doors to federal and state universities in Brazil without taking the local entrance exam.',
+        'Our school rigorously prepares students to pass the official <strong>CELPE-Bras</strong> exam, the state certificate that opens the doors to federal and state universities in Brazil without taking the local entrance exam.',
       ctaBtn: 'CELPE-Bras Eligibility',
       uniTranslations: {
         UnB: {
@@ -417,7 +417,7 @@ export const translations = {
     testimonials: {
       title: 'How we guided their pathways to success',
       subtitleHtml:
-        'See how <strong>Brasil·É</strong> structured, managed, and led each student file from their home country all the way to academic integration in Brazil.',
+        'See how <strong>our team</strong> structured, managed, and led each student file from their home country all the way to academic integration in Brazil.',
       items: [
         {
           name: 'Case Study: Aminata K.',
@@ -448,7 +448,7 @@ export const translations = {
         'Everything you need to know to prepare your enrollment, consulate visa application, and departure to Brazil.',
       items: [
         {
-          q: 'What are the requirements to enroll at Brasil·É?',
+          q: 'What are the requirements to enroll?',
           a: 'Enrollment is open to any motivated student wishing to learn Brazilian Portuguese or pursue higher education in Brazil. No prior language level is required to start at Level A1. For the in-person track in Brazil, you must hold a valid passport to apply for a student visa.',
         },
         {
@@ -477,7 +477,7 @@ export const translations = {
       submitBtn: 'Send My Number',
       sendingBtn: 'Sending...',
       successMsg: 'WhatsApp number received! Our admissions team will contact you shortly.',
-      bio: 'Brasil·É provides world-class support to international students: immersive Portuguese training, CELPE-Bras state exam preparation, and academic mobility to Brazil’s top universities.',
+      bio: 'Our school provides world-class support to international students: immersive Portuguese training, CELPE-Bras state exam preparation, and academic mobility to Brazil’s top universities.',
       colPrograms: 'Our Programs',
       programsList: [
         'Linguistic Immersion (Brasília)',
@@ -486,7 +486,7 @@ export const translations = {
         'Partner Pre-University Pathway',
         'Phonetics & Speaking Practice',
       ],
-      colAbout: 'About Brasil·É',
+      colAbout: 'About Us',
       aboutList: [
         { label: 'Why Choose Brazil', href: '#formations' },
         { label: 'Partner Universities', href: '#partenaires' },
@@ -506,7 +506,7 @@ export const translations = {
       passwordPlaceholder: 'Your password',
       rememberMe: 'Remember me',
       forgotPassword: 'Forgot password?',
-      forgotAlert: 'Please contact the Brasil·É academic office to reset your password.',
+      forgotAlert: 'Please contact the academic office to reset your password.',
       loginBtn: 'Sign In',
       loggingIn: 'Signing in...',
       noAccount: "Don't have an account yet?",
@@ -644,7 +644,7 @@ export const translations = {
     academic: {
       title: 'A excelência acadêmica brasileira ao seu alcance',
       leadHtml:
-        'A Brasil·É prepara rigorosamente seus estudantes para aprovação no exame oficial do <strong>CELPE-Bras</strong>, o certificado oficial do MEC que abre as portas das universidades federais e estaduais do Brasil sem necessidade de vestibular.',
+        'Nossa escola prepara rigorosamente seus estudantes para aprovação no exame oficial do <strong>CELPE-Bras</strong>, o certificado oficial do MEC que abre as portas das universidades federais e estaduais do Brasil sem necessidade de vestibular.',
       ctaBtn: 'Admissibilidade CELPE-Bras',
       uniTranslations: {
         UnB: {
@@ -687,7 +687,7 @@ export const translations = {
     testimonials: {
       title: 'Como conduzimos cada trajetória até o resultado final',
       subtitleHtml:
-        'Veja como a <strong>Brasil·É</strong> planejou, acompanhou e conduziu cada processo estudantil desde o país de origem até o ingresso efetivo no Brasil.',
+        'Veja como <strong>nossa equipe</strong> planejou, acompanhou e conduziu cada processo estudantil desde o país de origem até o ingresso efetivo no Brasil.',
       items: [
         {
           name: 'Processo Aminata K.',
@@ -718,7 +718,7 @@ export const translations = {
         'Tudo o que você precisa saber para preparar com tranquilidade sua matrícula, seu visto consular e seu embarque para o Brasil.',
       items: [
         {
-          q: 'Quais são os requisitos para se inscrever na Brasil·É?',
+          q: 'Quais são os requisitos para se inscrever?',
           a: 'A inscrição está aberta a qualquer estudante motivado que deseje aprender português brasileiro ou cursar o ensino superior no Brasil. Não é exigido conhecimento prévio do idioma para iniciar no Nível A1. Para a modalidade presencial no Brasil, é necessário possuir passaporte válido para solicitar o visto de estudante.',
         },
         {
@@ -747,7 +747,7 @@ export const translations = {
       submitBtn: 'Enviar meu número',
       sendingBtn: 'Enviando...',
       successMsg: 'Número de WhatsApp recebido! Nossa equipe entrará em contato em breve.',
-      bio: 'A Brasil·É oferece acompanhamento de excelência a estudantes internacionais: imersão em língua portuguesa, preparação para o exame oficial CELPE-Bras e mobilidade acadêmica para as melhores universidades do Brasil.',
+      bio: 'Nossa escola oferece acompanhamento de excelência a estudantes internacionais: imersão em língua portuguesa, preparação para o exame oficial CELPE-Bras e mobilidade acadêmica para as melhores universidades do Brasil.',
       colPrograms: 'Nossos Cursos',
       programsList: [
         'Imersão Linguística (Brasília)',
@@ -756,7 +756,7 @@ export const translations = {
         'Curso Pré-Universitário Parceiro',
         'Fonética & Conversação',
       ],
-      colAbout: 'Sobre a Brasil·É',
+      colAbout: 'Sobre Nós',
       aboutList: [
         { label: 'Por que Escolher o Brasil', href: '#formations' },
         { label: 'Universidades Parceiras', href: '#partenaires' },
@@ -776,7 +776,7 @@ export const translations = {
       passwordPlaceholder: 'Sua senha',
       rememberMe: 'Lembrar de mim',
       forgotPassword: 'Esqueceu a senha?',
-      forgotAlert: 'Entre em contato com a secretaria pedagógica da Brasil·É para redefinir seu acesso.',
+      forgotAlert: 'Entre em contato com a secretaria pedagógica para redefinir seu acesso.',
       loginBtn: 'Entrar',
       loggingIn: 'Entrando...',
       noAccount: 'Ainda não tem uma conta?',

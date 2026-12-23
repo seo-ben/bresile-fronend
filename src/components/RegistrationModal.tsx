@@ -83,7 +83,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             </h3>
             <p className="modal-sub">
               {isSuccess
-                ? 'Un conseiller pédagogique Brasil·É prendra contact avec vous sous 24h.'
+                ? 'Un conseiller pédagogique prendra contact avec vous sous 24h.'
                 : 'Complétez votre dossier pour réserver votre session et lancer votre accompagnement visa.'}
             </p>
           </div>

@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
+import { useSiteSettings } from './SiteSettingsContext';
 
 export const FaqSection: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const siteSettings = useSiteSettings();
+  const schoolName = siteSettings.site_name || 'Notre école';
 
   const faqs = [
     {
       q: 'Qu’est-ce que le visa étudiant VITEM IV et qui peut en bénéficier ?',
-      a: 'Le visa temporaire VITEM IV est le visa officiel délivré par les consulats généraux du Brésil aux étrangers inscrits dans un programme académique ou de formation linguistique certifiée. Brasil·É fournit l’ensemble des pièces obligatoires (attestation officielle d’acceptation, charge horaire hebdomadaire minimale de 15h, inscription au registre académique). Tout candidat titulaire d’un passeport valide peut postuler.',
+      a: `Le visa temporaire VITEM IV est le visa officiel délivré par les consulats généraux du Brésil aux étrangers inscrits dans un programme académique ou de formation linguistique certifiée. ${schoolName} fournit l’ensemble des pièces obligatoires (attestation officielle d’acceptation, charge horaire hebdomadaire minimale de 15h, inscription au registre académique). Tout candidat titulaire d’un passeport valide peut postuler.`,
     },
     {
       q: 'Comment s’applique exactement la Garantie de Remboursement 85% ?',

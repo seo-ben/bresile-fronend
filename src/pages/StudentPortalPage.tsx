@@ -339,7 +339,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
       "Règle d'état d'échec pour absence : L'étudiant est informé dès le départ que le dépassement de la limite d'absence (4 heures) entraîne automatiquement le passage en état d'échec, conformément au règlement pédagogique défini par l'école.",
     visaTabTitle: 'Dossier Consulaire Visa VITEM IV & Pièces Délivrées',
     visaInfo:
-      "Pour votre demande de Visa d'études (VITEM IV) auprès de la section consulaire de l'Ambassade du Brésil, l'école Brasil·É délivre l'ensemble des attestations officielles requises dès confirmation du premier règlement.",
+      "Pour votre demande de Visa d'études (VITEM IV) auprès de la section consulaire de l'Ambassade du Brésil, l'école délivre l'ensemble des attestations officielles requises dès confirmation du premier règlement.",
     reqTabTitle: "Mes Demandes à l'école",
     reqInfo:
       "Toutes vos demandes spécifiques (demande d'admission dérogatoire au niveau A1 au Brésil, changement de ville d'accueil en cours d'année, réclamation administrative) se font directement ici via un fil d'échange officiel avec l'école.",
@@ -348,7 +348,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     reqItemTag: 'Traité & Conforme',
     refundTabTitle: 'Garantie Contractuelle de Remboursement (85%)',
     refundInfo:
-      "Principe fondateur de l'école : En cas de refus de visa par les autorités consulaires brésiliennes (motif justifié par le document officiel du Consulat), l'école Brasil·É rembourse 85% de la somme totale versée.",
+      "Principe fondateur de l'école : En cas de refus de visa par les autorités consulaires brésiliennes (motif justifié par le document officiel du Consulat), l'école rembourse 85% de la somme totale versée.",
     refPropRate: 'Taux contractuel de remboursement',
     refValRate: '85 % de la somme versée',
     refPropReason: 'Motif éligible',
@@ -512,7 +512,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
       'Attendance failure rule: Exceeding the 4-hour absence limit automatically places the student in failure status in accordance with academic rules.',
     visaTabTitle: 'VITEM IV Consulate File & Issued Documents',
     visaInfo:
-      'For your student visa application (VITEM IV) at the Brazilian Embassy, Brasil·É issues all required official certificates upon confirmation of your first payment.',
+      'For your student visa application (VITEM IV) at the Brazilian Embassy, the school issues all required official certificates upon confirmation of your first payment.',
     reqTabTitle: 'My Requests to the Administration',
     reqInfo:
       'All specific requests (special Level A1 admission in Brazil, host city change, administrative inquiry) can be tracked here with the academic office.',
@@ -521,7 +521,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     reqItemTag: 'Processed & Approved',
     refundTabTitle: 'Contractual Refund Guarantee (85%)',
     refundInfo:
-      'Founding school principle: In case of visa refusal by Brazilian consular authorities (supported by the official consulate refusal notice), Brasil·É refunds 85% of the total amount paid.',
+      'Founding school principle: In case of visa refusal by Brazilian consular authorities (supported by the official consulate refusal notice), the school refunds 85% of the total amount paid.',
     refPropRate: 'Contractual refund rate',
     refValRate: '85% of paid tuition fees',
     refPropReason: 'Eligible reason',
@@ -685,7 +685,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
       'Regra de reprovação por faltas: O estudante é informado desde o início que ultrapassar o limite de 4 horas de faltas implica reprovação automática por frequência.',
     visaTabTitle: 'Processo Consular Visto VITEM IV & Documentos Emitidos',
     visaInfo:
-      'Para sua solicitação de Visto de Estudante (VITEM IV) junto à Embaixada do Brasil, a Brasil·É emite todas as declarações oficiais necessárias após a confirmação do primeiro pagamento.',
+      'Para sua solicitação de Visto de Estudante (VITEM IV) junto à Embaixada do Brasil, a escola emite todas as declarações oficiais necessárias após a confirmação do primeiro pagamento.',
     reqTabTitle: 'Minhas Solicitações à Administração',
     reqInfo:
       'Todas as solicitações específicas (pedido de admissão presencial no nível A1 no Brasil, mudança de cidade, atendimento administrativo) são acompanhadas diretamente aqui.',
@@ -694,7 +694,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
     reqItemTag: 'Concluído & Aprovado',
     refundTabTitle: 'Garantia Contratual de Reembolso (85%)',
     refundInfo:
-      'Princípio fundador da escola: Em caso de recusa de visto pelas autoridades consulares brasileiras (comprovada pelo documento oficial do Consulado), a Brasil·É reembolsa 85% do valor total pago.',
+      'Princípio fundador da escola: Em caso de recusa de visto pelas autoridades consulares brasileiras (comprovada pelo documento oficial do Consulado), a escola reembolsa 85% do valor total pago.',
     refPropRate: 'Taxa contratual de reembolso',
     refValRate: '85% do valor pago',
     refPropReason: 'Motivo elegível',
@@ -708,7 +708,7 @@ const portalI18n: Record<Language, Record<string, string>> = {
 
 export const StudentPortalPage: React.FC = () => {
   const navigate = useNavigate();
-  const { lang } = useLanguage();
+  const { lang, setLang } = useLanguage();
   const toast = useToast();
   const siteSettings = useSiteSettings();
   const pt = portalI18n[lang];
@@ -2161,15 +2161,7 @@ export const StudentPortalPage: React.FC = () => {
                 style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: '8px' }}
               />
             </div>
-            {siteSettings.site_name === 'Brasil·É' ? (
-              <span>
-                <span>Brasil</span>
-                <span className="dot">·</span>
-                <span>É</span>
-              </span>
-            ) : (
-              <span>{siteSettings.site_name}</span>
-            )}
+            <span>{siteSettings.site_name}</span>
           </Link>
           <span className="portal-brand-badge">{pt.badgePortal}</span>
         </div>
@@ -2299,6 +2291,36 @@ export const StudentPortalPage: React.FC = () => {
           </div>
 
           <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', position: 'relative' }}>
+            {/* Sélecteur de langue (FR / EN / PT) */}
+            <select
+              value={lang}
+              onChange={(e) => {
+                const nextLang = e.target.value as Language;
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('brasile_lang_chosen_session', '1');
+                }
+                setLang(nextLang);
+              }}
+              aria-label={lang === 'en' ? 'Language' : lang === 'pt' ? 'Idioma' : 'Langue'}
+              title={lang === 'en' ? 'Language' : lang === 'pt' ? 'Idioma' : 'Langue'}
+              style={{
+                height: '38px',
+                padding: '0 0.6rem',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                background: '#ffffff',
+                color: '#334155',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                outline: 'none',
+              }}
+            >
+              <option value="fr">🇫🇷 FR</option>
+              <option value="en">🇬🇧 EN</option>
+              <option value="pt">🇧🇷 PT</option>
+            </select>
+
             {/* Icône Messages (Échanges Culture Brésilienne) dans la navbar */}
             <div ref={msgDropdownRef} style={{ position: 'relative' }}>
               <button
@@ -2729,7 +2751,8 @@ export const StudentPortalPage: React.FC = () => {
             const displayUniversity =
               selectedCourse?.university_name ||
               latestEnrollment?.target_university_name ||
-              'Brasil·É';
+              siteSettings.site_name ||
+              (lang === 'en' ? 'School' : lang === 'pt' ? 'Escola' : 'École');
             const displayLocation = selectedCourse?.region || `${cityName}${cityState ? ` (${cityState})` : ''}`;
             const attendanceRate = latestEnrollment?.attendance?.rate_percent ?? 100;
             const unjustifiedAbsences = latestEnrollment?.attendance?.unjustified_absences ?? 0;
