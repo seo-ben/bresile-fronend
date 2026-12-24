@@ -23,16 +23,16 @@ export interface SiteSettings {
 const SETTINGS_CACHE_KEY = 'site_settings_cache_v1';
 
 const DEFAULT_SETTINGS: SiteSettings = {
-  site_name: 'École de Portugais',
+  site_name: 'EDUCULT',
   tagline: 'ÉCOLE DE PORTUGAIS & MOBILITÉ AU BRÉSIL',
   tagline_fr: 'ÉCOLE DE PORTUGAIS & MOBILITÉ AU BRÉSIL',
   tagline_en: 'PORTUGUESE SCHOOL & STUDENT MOBILITY IN BRAZIL',
   tagline_pt: 'ESCOLA DE PORTUGUÊS & MOBILIDADE NO BRASIL',
   logo_url: '/logo.png',
-  contact_email: '',
+  contact_email: 'contact@educult.com.br',
   contact_phone: '+55 61 99999-0000',
   contact_address: 'Brasília, Distrito Federal — Brésil',
-  website_url: '',
+  website_url: 'https://educult.com.br',
 };
 
 function readCachedSettings(): SiteSettings {

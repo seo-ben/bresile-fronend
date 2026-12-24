@@ -20,7 +20,7 @@ export function openSecureEnrollmentCertificate(
   site: SiteSettings,
   lang: Language
 ): void {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bresile.wasmer.app';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://educult.com.br';
   const verifyUrl = `${origin}/verifier-attestation?code=${encodeURIComponent(cert.certificateCode)}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&color=1b3668&bgcolor=ffffff&data=${encodeURIComponent(verifyUrl)}`;
   const safeLogo = site.logo_url || `${origin}/logo.png`;
@@ -41,7 +41,7 @@ export function openSecureEnrollmentCertificate(
       ? '20 horas / semana (Exigência consular VITEM IV)'
       : '20 heures / semaine (Minimum consulaire VITEM IV)');
 
-  const cleanWebsite = (site.website_url || (typeof window !== 'undefined' ? window.location.host : '')).replace(/^https?:\/\//i, '');
+  const cleanWebsite = (site.website_url || (typeof window !== 'undefined' ? window.location.host : 'educult.com.br')).replace(/^https?:\/\//i, '');
   const cityIssued = (site.contact_address || 'Brasília, DF').split(',')[0].trim() || 'Brasília';
 
   const t =

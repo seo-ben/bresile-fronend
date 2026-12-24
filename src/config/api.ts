@@ -10,7 +10,7 @@ const envApiUrl = import.meta.env.VITE_API_URL || '';
 
 export const API_BASE_URL: string = (
   !isLocalhost && (!envApiUrl || envApiUrl.includes('127.0.0.1') || envApiUrl.includes('localhost'))
-    ? 'https://bresileapi.wasmer.app'
+    ? 'https://educultapi.revolutech.pro'
     : envApiUrl || 'http://127.0.0.1:8000'
 ).replace(/\/$/, '');
 
