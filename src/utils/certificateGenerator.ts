@@ -23,7 +23,7 @@ export function openSecureEnrollmentCertificate(
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://educult.com.br';
   const verifyUrl = `${origin}/verifier-attestation?code=${encodeURIComponent(cert.certificateCode)}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&color=1b3668&bgcolor=ffffff&data=${encodeURIComponent(verifyUrl)}`;
-  const safeLogo = site.logo_url || `${origin}/logo.png`;
+  const safeLogo = site.logo_url || `${origin}/logo.png?v=2`;
 
   const directorName = site.cert_director_name || `Direction Pédagogique ${site.site_name}`;
   const directorTitle =

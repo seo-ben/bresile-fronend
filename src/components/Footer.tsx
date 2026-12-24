@@ -211,7 +211,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
               <div className="footer-brand-title" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <div style={{ width: '44px', height: '44px', minWidth: '44px', borderRadius: '11px', background: '#ffffff', padding: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)' }}>
                   <img
-                    src={siteSettings.logo_url || '/logo.png'}
+                    src={siteSettings.logo_url || '/logo.png?v=2'}
                     alt={siteSettings.site_name}
                     style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: '8px' }}
                   />

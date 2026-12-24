@@ -20,7 +20,7 @@ export interface SiteSettings {
   alt_payment_url?: string;
 }
 
-const SETTINGS_CACHE_KEY = 'site_settings_cache_v1';
+const SETTINGS_CACHE_KEY = 'site_settings_cache_v2';
 
 const DEFAULT_SETTINGS: SiteSettings = {
   site_name: 'EDUCULT',
@@ -28,21 +28,36 @@ const DEFAULT_SETTINGS: SiteSettings = {
   tagline_fr: 'ÉCOLE DE PORTUGAIS & MOBILITÉ AU BRÉSIL',
   tagline_en: 'PORTUGUESE SCHOOL & STUDENT MOBILITY IN BRAZIL',
   tagline_pt: 'ESCOLA DE PORTUGUÊS & MOBILIDADE NO BRASIL',
-  logo_url: '/logo.png',
+  logo_url: '/logo.png?v=2',
   contact_email: 'contact@educult.com.br',
   contact_phone: '+55 61 99999-0000',
   contact_address: 'Brasília, Distrito Federal — Brésil',
   website_url: 'https://educult.com.br',
 };
 
+function normalizeLogoUrl(url?: string): string {
+  if (!url || /\/storage\/site_branding\/logo\.png/i.test(url)) {
+    return '/logo.png?v=2';
+  }
+  if (/\/logo\.png$/i.test(url)) {
+    return `${url}?v=2`;
+  }
+  return url;
+}
+
 function readCachedSettings(): SiteSettings {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   try {
+    localStorage.removeItem('site_settings_cache_v1');
     const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      return { ...DEFAULT_SETTINGS, ...parsed };
+      return {
+        ...DEFAULT_SETTINGS,
+        ...parsed,
+        logo_url: normalizeLogoUrl(parsed.logo_url),
+      };
     }
   } catch {
     // ignore storage errors
@@ -68,6 +83,7 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             const nextSettings = {
               ...DEFAULT_SETTINGS,
               ...payload.data,
+              logo_url: normalizeLogoUrl(payload.data.logo_url),
             };
             setSettings(nextSettings);
             try {

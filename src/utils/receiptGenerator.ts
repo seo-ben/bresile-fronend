@@ -93,7 +93,7 @@ export function openOfficialReceipt(
   const currencyLabel =
     receipt.currency === 'XOF' ? 'FCFA' : receipt.currency === 'BRL' ? 'R$' : 'EUR';
   const amountLine = `${receipt.amountFormatted} (${numberToWordsSimple(receipt.amountNumber, lang)} ${currencyLabel})`;
-  const safeLogo = site.logo_url || `${window.location.origin}/logo.png`;
+  const safeLogo = site.logo_url || `${window.location.origin}/logo.png?v=2`;
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">

@@ -56,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
           {/* Logo dynamique configuré par l'admin */}
           <Link to="/" className="brand-logo" onClick={handleNavClick}>
             <div className="brand-icon-circle">
-              <img src={siteSettings.logo_url || '/logo.png'} alt={siteSettings.site_name} />
+              <img src={siteSettings.logo_url || '/logo.png?v=2'} alt={siteSettings.site_name} />
             </div>
             <div className="brand-text-block">
               <span className="brand-name">
@@ -145,7 +145,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRegister, forceSolid = fal
             <div className="mobile-drawer-header">
               <div className="brand-logo">
                 <div className="brand-icon-circle">
-                  <img src={siteSettings.logo_url || '/logo.png'} alt={siteSettings.site_name} />
+                  <img src={siteSettings.logo_url || '/logo.png?v=2'} alt={siteSettings.site_name} />
                 </div>
                 <div className="brand-text-block">
                   <span className="brand-name">
