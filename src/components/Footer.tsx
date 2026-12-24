@@ -209,13 +209,11 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
           <div className="footer-grid-four-columns">
             <div className="footer-col-identity reveal-left">
               <div className="footer-brand-title" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '44px', height: '44px', minWidth: '44px', borderRadius: '11px', background: '#ffffff', padding: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)' }}>
-                  <img
-                    src={siteSettings.logo_url || '/logo.png?v=2'}
-                    alt={siteSettings.site_name}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: '8px' }}
-                  />
-                </div>
+                <img
+                  src={siteSettings.logo_url || '/logo.png?v=2'}
+                  alt={siteSettings.site_name}
+                  style={{ width: '46px', height: '46px', objectFit: 'contain', display: 'block', flexShrink: 0, filter: 'drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.75))' }}
+                />
                 <span className="brand-primary-white">{siteSettings.site_name}</span>
               </div>
 
@@ -224,7 +222,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '1rem' }}>
-                {siteSettings.contact_email && (
+                {siteSettings.show_email_in_footer !== false && siteSettings.contact_email && (
                   <a
                     href={`mailto:${siteSettings.contact_email}`}
                     style={{
@@ -256,7 +254,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenRegister }) => {
                   </a>
                 )}
 
-                {siteSettings.contact_phone && (
+                {siteSettings.show_phone_in_footer !== false && siteSettings.contact_phone && (
                   <a
                     href={`tel:${siteSettings.contact_phone.replace(/\s+/g, '')}`}
                     style={{

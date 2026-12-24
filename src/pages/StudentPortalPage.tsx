@@ -2154,13 +2154,11 @@ export const StudentPortalPage: React.FC = () => {
       <aside className="portal-sidebar-direct">
         <div className="portal-sidebar-header">
           <Link to="/" className="portal-brand-link" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '38px', height: '38px', minWidth: '38px', borderRadius: '10px', background: '#ffffff', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0 2px 6px rgba(0, 0, 0, 0.18)' }}>
-              <img
-                src={siteSettings.logo_url || '/logo.png?v=2'}
-                alt={siteSettings.site_name}
-                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: '8px' }}
-              />
-            </div>
+            <img
+              src={siteSettings.logo_url || '/logo.png?v=2'}
+              alt={siteSettings.site_name}
+              style={{ width: '40px', height: '40px', objectFit: 'contain', display: 'block', flexShrink: 0, filter: 'drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.75))' }}
+            />
             <span>{siteSettings.site_name}</span>
           </Link>
           <span className="portal-brand-badge">{pt.badgePortal}</span>

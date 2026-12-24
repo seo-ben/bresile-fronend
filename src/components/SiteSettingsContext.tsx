@@ -11,6 +11,8 @@ export interface SiteSettings {
   logo_url: string;
   contact_email: string;
   contact_phone: string;
+  show_email_in_footer?: boolean;
+  show_phone_in_footer?: boolean;
   contact_address: string;
   website_url: string;
   cert_director_name?: string;
@@ -31,6 +33,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
   logo_url: '/logo.png?v=2',
   contact_email: 'contact@educult.com.br',
   contact_phone: '+55 61 99999-0000',
+  show_email_in_footer: true,
+  show_phone_in_footer: true,
   contact_address: 'Brasília, Distrito Federal — Brésil',
   website_url: 'https://educult.com.br',
 };
